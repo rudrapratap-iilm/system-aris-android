@@ -1051,16 +1051,6 @@ fun setThinking(active: Boolean) {
     setCoreState(if (active) "THINKING" else "IDLE")
 }
 
-fun setSpeaking(active: Boolean) {
-    speaking = active
-
-    if (!active) {
-        audioLevel = 0f
-    }
-
-    invalidate()
-}
-
     fun setAudioLevel(level: Float) {
         audioLevel = level.coerceIn(0f, 1f)
         invalidate()
