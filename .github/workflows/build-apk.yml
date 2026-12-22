@@ -2,9 +2,9 @@ name: Build THE SYSTEM ARIS APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -25,16 +25,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Inspect Android Manifest
+      - name: Validate Android Manifest
         run: |
-          echo "===== FILE CHECK ====="
-          ls -l app/src/main/AndroidManifest.xml
-          echo "===== MANIFEST CONTENT ====="
-          cat -A app/src/main/AndroidManifest.xml
-          echo "===== XML VALIDATION ====="
           python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml'); print('XML IS VALID')"
 
-      - name: Build debug APK
+      - name: Build APK
         run: gradle assembleDebug --stacktrace
 
       - name: Upload APK
