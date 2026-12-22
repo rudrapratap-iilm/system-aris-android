@@ -1,9 +1,11 @@
-
 package com.thesystem.aris
 
+import android.Manifest
 import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.content.Intent
 import android.content.Context
@@ -18,6 +20,11 @@ import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
+    companion object {
+        private const val NOTIFICATION_PERMISSION_REQUEST = 5001
+        private const val REMINDER_PREF = "reminder_enabled"
+    }
+
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
 
@@ -27,6 +34,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var studyDetails: TextView
     private lateinit var workoutDetails: TextView
     private lateinit var habitDetails: TextView
+    private lateinit var reminderDetails: TextView
 
     private var xp = 0
     private var level = 1
@@ -130,6 +138,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             reply("Habit recorded. Ten experience points awarded.")
         }
 
+        reminderDetails = info("Daily reminder: Checking...")
+
         log = info("ARIS online.")
 
         layout.addView(title)
@@ -143,9 +153,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         layout.addView(button("ENABLE USAGE ACCESS") {
             try {
-                startActivity(
-                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                )
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             } catch (e: Exception) {
                 log.text = "Unable to open settings."
             }
@@ -171,6 +179,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(habitDetails)
         layout.addView(habitButton)
 
+        layout.addView(heading("A.R.I.S. REMINDERS"))
+        layout.addView(reminderDetails)
+
+        layout.addView(button("ENABLE DAILY 6:00 PM REMINDER") {
+            enableDailyReminder()
+        })
+
+        layout.addView(button("DISABLE DAILY REMINDER") {
+            disableDailyReminder()
+        })
+
         layout.addView(heading("SYSTEM LOG"))
         layout.addView(log)
 
@@ -184,6 +203,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         updateStatus()
         updateSessionDetails()
         updateHabitDetails()
+        updateReminderDetails()
         refreshUsage()
     }
 
@@ -246,7 +266,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             reply("Study session started.")
         } else {
             val duration = System.currentTimeMillis() - studyStart
-
             studyTotal += duration
             studyStart = 0L
 
@@ -267,7 +286,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             reply("Workout session started. Have a safe session.")
         } else {
             val duration = System.currentTimeMillis() - workoutStart
-
             workoutTotal += duration
             workoutStart = 0L
 
@@ -315,9 +333,76 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun enableDailyReminder() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_PERMISSION_REQUEST
+            )
+            return
+        }
+
+        scheduleReminder()
+    }
+
+    private fun scheduleReminder() {
+        try {
+            ReminderManager.scheduleDailyReminder(this, 18, 0)
+            prefs.edit().putBoolean(REMINDER_PREF, true).apply()
+            updateReminderDetails()
+            reply("Daily reminder enabled for 6 PM.")
+        } catch (e: Exception) {
+            log.text = "Could not schedule the reminder."
+        }
+    }
+
+    private fun disableDailyReminder() {
+        ReminderManager.cancelDailyReminder(this)
+        prefs.edit().putBoolean(REMINDER_PREF, false).apply()
+        updateReminderDetails()
+        reply("Daily reminder disabled.")
+    }
+
+    private fun updateReminderDetails() {
+        if (!::reminderDetails.isInitialized) return
+
+        val enabled = prefs.getBoolean(REMINDER_PREF, false)
+
+        reminderDetails.text = if (enabled) {
+            "Daily reminder: ON • 6:00 PM"
+        } else {
+            "Daily reminder: OFF"
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            grantResults
+        )
+
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            if (grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            ) {
+                scheduleReminder()
+            } else {
+                reply("Notification permission was not granted. Reminders are off.")
+            }
+        }
+    }
+
     private fun hasUsageAccess(): Boolean {
         val appOps = getSystemService(Context.APP_OPS_SERVICE)
-                as AppOpsManager
+            as AppOpsManager
 
         return appOps.checkOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS,
@@ -343,7 +428,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             calendar.set(Calendar.MILLISECOND, 0)
 
             val manager = getSystemService(Context.USAGE_STATS_SERVICE)
-                    as UsageStatsManager
+                as UsageStatsManager
 
             val stats = manager.queryUsageStats(
                 UsageStatsManager.INTERVAL_DAILY,
@@ -453,6 +538,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val command = raw.lowercase(Locale.getDefault())
 
         when {
+            command.contains("reminder") -> {
+                val enabled = prefs.getBoolean(REMINDER_PREF, false)
+                reply(
+                    if (enabled) {
+                        "Your daily reminder is enabled for 6 PM."
+                    } else {
+                        "Your daily reminder is currently disabled."
+                    }
+                )
+            }
+
             command.contains("screen time") ||
             command.contains("phone usage") ||
             command.contains("usage") -> {
@@ -509,13 +605,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             else -> {
-                reply("I heard: $raw. Ask me about your status, study, workout or screen time.")
+                reply("I heard: $raw. Ask me about your status, study, workout, screen time or reminders.")
             }
         }
     }
 
     private fun reply(message: String) {
-        log.text = "ARIS: $message"
+        if (::log.isInitialized) {
+            log.text = "ARIS: $message"
+        }
 
         tts?.speak(
             message,
@@ -531,6 +629,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (::usageDetails.isInitialized) {
             refreshUsage()
             updateSessionDetails()
+            updateReminderDetails()
         }
     }
 
@@ -546,7 +645,3 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 }
-
-
-
-
