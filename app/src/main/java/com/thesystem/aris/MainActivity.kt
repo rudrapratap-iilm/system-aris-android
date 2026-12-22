@@ -1,3 +1,4 @@
+
 package com.thesystem.aris
 
 import android.Manifest
@@ -55,7 +56,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var prefs: android.content.SharedPreferences
     private lateinit var root: LinearLayout
 
-    // Correct panel container for buttons and spacing.
     private var currentPanel: LinearLayout? = null
 
     private lateinit var clockText: TextView
@@ -93,25 +93,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var studyStartedAt = 0L
     private var workoutStartedAt = 0L
 
-   private val clockRunnable = object : Runnable {
-    override fun run() {
-        if (::clockText.isInitialized) {
-            clockText.text = SimpleDateFormat(
-                "hh:mm:ss a", Locale.getDefault()
-            ).format(Date())
+    private val clockRunnable = object : Runnable {
+        override fun run() {
+            if (::clockText.isInitialized) {
+                clockText.text = SimpleDateFormat(
+                    "hh:mm:ss a", Locale.getDefault()
+                ).format(Date())
 
-            dateText.text = SimpleDateFormat(
-                "EEEE, dd MMMM yyyy", Locale.getDefault()
-            ).format(Date())
+                dateText.text = SimpleDateFormat(
+                    "EEEE, dd MMMM yyyy", Locale.getDefault()
+                ).format(Date())
 
-            if (studyRunning || workoutRunning) {
-                updateDashboard()
+                if (studyRunning || workoutRunning) {
+                    updateDashboard()
+                }
             }
-        }
 
-        handler.postDelayed(this, 1000)
+            handler.postDelayed(this, 1000)
+        }
     }
-}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -146,7 +146,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         scroll.addView(
             root,
-            ScrollView.LayoutParams(
+            ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
@@ -319,106 +319,107 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         footer.gravity = Gravity.CENTER
         root.addView(footer, matchWrap())
     }
+
     private fun addSectionTitle(title: String) {
-    val view = makeText(title, 12f, CYAN, true).apply {
-        letterSpacing = 0.10f
+        val view = makeText(title, 12f, CYAN, true).apply {
+            letterSpacing = 0.10f
+        }
+
+        root.addView(view, matchWrap())
+
+        val accentLine = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    0xFF39DFFF.toInt(),
+                    0xFF756BFF.toInt(),
+                    0x0039DFFF
+                )
+            ).apply {
+                cornerRadius = dp(2).toFloat()
+            }
+        }
+
+        root.addView(
+            accentLine,
+            LinearLayout.LayoutParams(dp(76), dp(2)).apply {
+                topMargin = dp(7)
+                bottomMargin = dp(8)
+            }
+        )
     }
 
-    root.addView(view, matchWrap())
+    private fun addPanel(content: LinearLayout.() -> Unit) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
 
-    val accentLine = View(this).apply {
-        background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(
-                0xFF39DFFF.toInt(),
-                0xFF756BFF.toInt(),
-                0x0039DFFF
-            )
-        ).apply {
-            cornerRadius = dp(2).toFloat()
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(PANEL)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0x5539DFFF)
+            }
+
+            elevation = dp(4).toFloat()
+            clipToOutline = true
         }
+
+        currentPanel = panel
+        panel.content()
+        currentPanel = null
+
+        root.addView(
+            panel,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(4)
+            }
+        )
     }
-
-    root.addView(
-        accentLine,
-        LinearLayout.LayoutParams(dp(76), dp(2)).apply {
-            topMargin = dp(7)
-            bottomMargin = dp(8)
-        }
-    )
-}
-
-   private fun addPanel(content: LinearLayout.() -> Unit) {
-    val panel = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-
-        background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(PANEL)
-            cornerRadius = dp(18).toFloat()
-            setStroke(dp(1), 0x5539DFFF)
-        }
-
-        elevation = dp(4).toFloat()
-        clipToOutline = true
-    }
-
-    currentPanel = panel
-    panel.content()
-    currentPanel = null
-
-    root.addView(
-        panel,
-        LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply {
-            bottomMargin = dp(4)
-        }
-    )
-}
 
     private fun addActionButton(
-    label: String,
-    action: () -> Unit
-): Button {
-    val button = Button(this).apply {
-        text = label
-        textSize = 12f
-        isAllCaps = false
-        letterSpacing = 0.04f
-        setTextColor(WHITE)
+        label: String,
+        action: () -> Unit
+    ): Button {
+        val button = Button(this).apply {
+            text = label
+            textSize = 12f
+            isAllCaps = false
+            letterSpacing = 0.04f
+            setTextColor(WHITE)
 
-        background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(
-                0xFF123D60.toInt(),
-                0xFF145A80.toInt()
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    0xFF123D60.toInt(),
+                    0xFF145A80.toInt()
+                )
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0x8839DFFF.toInt())
+            }
+
+            elevation = dp(3).toFloat()
+
+            typeface = Typeface.create(
+                "sans-serif-medium",
+                Typeface.BOLD
             )
-        ).apply {
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), 0x8839DFFF.toInt())
+
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setOnClickListener { action() }
         }
 
-        elevation = dp(3).toFloat()
-
-        typeface = Typeface.create(
-            "sans-serif-medium",
-            Typeface.BOLD
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(50)
         )
 
-        setPadding(dp(12), dp(6), dp(12), dp(6))
-        setOnClickListener { action() }
+        (currentPanel ?: root).addView(button, params)
+        return button
     }
-
-    val params = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT,
-        dp(50)
-    )
-
-    (currentPanel ?: root).addView(button, params)
-    return button
-}
 
     private fun addSpace(height: Int) {
         val space = View(this)
@@ -569,7 +570,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun showUsageStats() {
         val appOps = getSystemService(Context.APP_OPS_SERVICE)
-                as AppOpsManager
+            as AppOpsManager
 
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             appOps.unsafeCheckOpNoThrow(
@@ -600,573 +601,74 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun enableReminder() {
-    if (Build.VERSION.SDK_INT >= 33 &&
-        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-        PackageManager.PERMISSION_GRANTED
-    ) {
-        requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            REQUEST_NOTIFICATIONS
-        )
-        return
-    }
-
-    ReminderManager.scheduleDailyReminder(this)
-
-    speak("Daily reminder enabled.")
-    Toast.makeText(
-        this,
-        "Daily reminder enabled",
-        Toast.LENGTH_SHORT
-    ).show()
-}
-
-override fun onInit(status: Int) {
-    if (status == TextToSpeech.SUCCESS) {
-        val result = textToSpeech?.setLanguage(Locale.getDefault())
-
-        ttsReady = result != null && result >= TextToSpeech.LANG_AVAILABLE
-
-        if (ttsReady) {
-            speak("A.R.I.S. online. System ready.")
-        }
-    } else {
-        ttsReady = false
-    }
-}
-
-    private fun speak(message: String) {
-    if (!ttsReady) return
-
-    textToSpeech?.setOnUtteranceProgressListener(
-        object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {
-                handler.post {
-                    if (::coreView.isInitialized) {
-                        coreView.setSpeaking(true)
-                    }
-                }
-            }
-
-            override fun onDone(utteranceId: String?) {
-                handler.post {
-                    if (::coreView.isInitialized) {
-                        coreView.setSpeaking(false)
-                    }
-                }
-            }
-
-            override fun onError(utteranceId: String?) {
-                handler.post {
-                    if (::coreView.isInitialized) {
-                        coreView.setSpeaking(false)
-                    }
-                }
-            }
-        }
-    )
-
-    textToSpeech?.speak(
-        message,
-        TextToSpeech.QUEUE_FLUSH,
-        null,
-        "aris_response"
-    )
-}
-
-    private fun requestVoicePermission(forHandsFree: Boolean) {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-            == PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
         ) {
-            if (forHandsFree) {
-                handsFreeEnabled = true
-                updateVoiceButtons()
-                startListening()
-            } else {
-                startListening()
-            }
-        } else {
-            pendingHandsFree = forHandsFree
-            pendingTalk = !forHandsFree
             requestPermissions(
-                arrayOf(Manifest.permission.RECORD_AUDIO),
-                REQUEST_AUDIO
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_NOTIFICATIONS
             )
-        }
-    }
-
-   override fun onRequestPermissionsResult(
-    requestCode: Int,
-    permissions: Array<out String>,
-    grantResults: IntArray
-) {
-    super.onRequestPermissionsResult(
-        requestCode, permissions, grantResults
-    )
-
-    val granted = grantResults.isNotEmpty() &&
-        grantResults[0] == PackageManager.PERMISSION_GRANTED
-
-    when (requestCode) {
-        REQUEST_AUDIO -> {
-            if (granted && pendingHandsFree) {
-                handsFreeEnabled = true
-                updateVoiceButtons()
-                startListening()
-            } else if (granted && pendingTalk) {
-                startListening()
-            } else if (!granted) {
-                Toast.makeText(
-                    this,
-                    "Microphone permission is needed for voice control.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-
-            pendingHandsFree = false
-            pendingTalk = false
-        }
-
-        REQUEST_NOTIFICATIONS -> {
-            if (granted) {
-                ReminderManager.scheduleDailyReminder(this)
-                speak("Daily reminder enabled.")
-                Toast.makeText(
-                    this,
-                    "Daily reminder enabled",
-                    Toast.LENGTH_SHORT
-                ).show()
-            } else {
-                Toast.makeText(
-                    this,
-                    "Notification permission denied. Reminder was not enabled.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-        }
-}
-
-    private fun startTalk() {
-        if (listening) {
-            stopListening()
-        } else {
-            requestVoicePermission(false)
-        }
-    }
-
-    private fun toggleHandsFree() {
-        if (handsFreeEnabled) {
-            handsFreeEnabled = false
-            stopListening()
-            updateVoiceButtons()
-            speak("Hands-free mode disabled.")
-        } else {
-            requestVoicePermission(true)
-        }
-    }
-
-    private fun updateVoiceButtons() {
-    if (!::handsFreeButton.isInitialized) return
-
-    handsFreeButton.text = if (handsFreeEnabled) {
-        "DISABLE HANDS-FREE MODE"
-    } else {
-        "ENABLE HANDS-FREE MODE"
-    }
-
-    voiceButton.text = when {
-        listening -> "● LISTENING — TAP TO STOP"
-        handsFreeEnabled -> "A.R.I.S. READY — HANDS-FREE"
-        else -> "TAP TO TALK"
-    }
-
-    voiceButton.setTextColor(
-        if (listening) CYAN else WHITE
-    )
-
-    handsFreeButton.setTextColor(
-        if (handsFreeEnabled) CYAN else WHITE
-    )
-}
-
-    private fun startListening() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            speak("Speech recognition is not available on this device.")
-            Toast.makeText(
-                this,
-                "Speech recognition unavailable",
-                Toast.LENGTH_SHORT
-            ).show()
             return
         }
 
-        stopListening()
+        ReminderManager.scheduleDailyReminder(this)
 
-        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        speechRecognizer = recognizer
+        speak("Daily reminder enabled.")
+        Toast.makeText(
+            this,
+            "Daily reminder enabled",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 
-        recognizer.setRecognitionListener(
-            object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    listening = true
-                    statusText.text = "A.R.I.S. LISTENING..."
-                    updateVoiceButtons()
-                }
+    private fun disableReminder() {
+        ReminderManager.cancelDailyReminder(this)
 
-                override fun onBeginningOfSpeech() {
-                    statusText.text = "VOICE INPUT DETECTED"
-                }
+        speak("Daily reminder disabled.")
+        Toast.makeText(
+            this,
+            "Daily reminder disabled",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 
-                override fun onRmsChanged(rmsdB: Float) {
-    val level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
-    coreView.setAudioLevel(level)
-}
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val result = textToSpeech?.setLanguage(Locale.getDefault())
 
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {
-                    statusText.text = "PROCESSING COMMAND..."
-                }
+            ttsReady = result != null &&
+                result >= TextToSpeech.LANG_AVAILABLE
 
-                override fun onError(error: Int) {
-                    listening = false
-                    updateVoiceButtons()
+            if (ttsReady) {
+                speak("A.R.I.S. online. System ready.")
+            }
+        } else {
+            ttsReady = false
+        }
+    }
 
-                    if (handsFreeEnabled) {
-                        statusText.text = "A.R.I.S. READY"
-                        handler.postDelayed({
-                            if (handsFreeEnabled && !isFinishing) {
-                                startListening()
-                            }
-                        }, 1200)
-                    } else {
-                        statusText.text = "SYSTEM ONLINE • A.R.I.S. READY"
+    private fun speak(message: String) {
+        if (!ttsReady) return
+
+        textToSpeech?.setOnUtteranceProgressListener(
+            object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {
+                    handler.post {
+                        if (::coreView.isInitialized) {
+                            coreView.setSpeaking(true)
+                        }
                     }
                 }
 
-                override fun onResults(results: Bundle?) {
-                    listening = false
-                    val matches = results?.getStringArrayList(
-                        SpeechRecognizer.RESULTS_RECOGNITION
-                    )
-
-                    val command = matches?.firstOrNull().orEmpty()
-                    if (command.isNotBlank()) {
-                        handleVoiceCommand(command)
-                    }
-
-                    updateVoiceButtons()
-
-                    if (handsFreeEnabled) {
-                        handler.postDelayed({
-                            if (handsFreeEnabled && !isFinishing) {
-                                startListening()
-                            }
-                        }, 1000)
-                    } else {
-                        statusText.text = "SYSTEM ONLINE • A.R.I.S. READY"
+                override fun onDone(utteranceId: String?) {
+                    handler.post {
+                        if (::coreView.isInitialized) {
+                            coreView.setSpeaking(false)
+                        }
                     }
                 }
 
-                override fun onPartialResults(partialResults: Bundle?) {}
-                override fun onEvent(eventType: Int, params: Bundle?) {}
-            }
-        )
-
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            )
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE,
-                Locale.getDefault()
-            )
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        }
-
-        try {
-            recognizer.startListening(intent)
-        } catch (_: Exception) {
-            listening = false
-            statusText.text = "VOICE INPUT UNAVAILABLE"
-            updateVoiceButtons()
-        }
-    }
-
-    private fun stopListening() {
-        listening = false
-        try {
-            speechRecognizer?.stopListening()
-            speechRecognizer?.cancel()
-            speechRecognizer?.destroy()
-        } catch (_: Exception) {
-        }
-
-        speechRecognizer = null
-
-        if (::statusText.isInitialized) {
-            statusText.text = "SYSTEM ONLINE • A.R.I.S. READY"
-        }
-
-        if (::voiceButton.isInitialized) {
-            updateVoiceButtons()
-        }
-    }
-
-    private fun handleVoiceCommand(rawCommand: String) {
-        val command = rawCommand.lowercase(Locale.getDefault())
-        statusText.text = "COMMAND: ${rawCommand.uppercase()}"
-
-        when {
-            "hello" in command || "hey aris" in command -> {
-                speak("Hello. A.R.I.S. is online and ready.")
-            }
-
-            "time" in command -> {
-                val time = SimpleDateFormat(
-                    "hh:mm a", Locale.getDefault()
-                ).format(Date())
-                speak("The time is $time.")
-            }
-
-            "level" in command -> {
-                speak("Your current level is $level with $xp experience points.")
-            }
-
-            "start study" in command -> {
-                if (!studyRunning) toggleStudy()
-                speak("Study mode activated.")
-            }
-
-            "stop study" in command -> {
-                if (studyRunning) toggleStudy()
-                speak("Study mode stopped.")
-            }
-
-            "start workout" in command -> {
-                if (!workoutRunning) toggleWorkout()
-                speak("Workout mode activated.")
-            }
-
-            "stop workout" in command -> {
-                if (workoutRunning) toggleWorkout()
-                speak("Workout mode stopped.")
-            }
-
-            "complete quest" in command -> completeQuest()
-            "complete habit" in command -> completeHabit()
-
-            "screen time" in command || "usage" in command -> {
-                showUsageStats()
-            }
-
-            "stop listening" in command -> {
-                handsFreeEnabled = false
-                stopListening()
-                updateVoiceButtons()
-                speak("Voice control stopped.")
-            }
-
-            "help" in command -> {
-                speak(
-                    "You can ask for the time or level, start or stop study, " +
-                    "start or stop workout, complete a quest or habit, " +
-                    "or check screen time."
-                )
-            }
-
-            else -> {
-                speak("I did not recognise that command. Say help for available commands.")
-            }
-        }
-    }
-    override fun onResume() {
-        super.onResume()
-
-        if (::statusText.isInitialized && handsFreeEnabled) {
-            statusText.text = "A.R.I.S. RECONNECTING..."
-            handler.postDelayed({
-                if (handsFreeEnabled && !isFinishing) {
-                    startListening()
-                }
-            }, 500)
-        }
-    }
-
-    override fun onPause() {
-        super.onPause()
-
-        // Microphone is stopped whenever the app leaves the foreground.
-        stopListening()
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-
-        try {
-            speechRecognizer?.destroy()
-        } catch (_: Exception) {
-        }
-
-        speechRecognizer = null
-
-        try {
-            textToSpeech?.stop()
-            textToSpeech?.shutdown()
-        } catch (_: Exception) {
-        }
-
-        super.onDestroy()
-    }
-
-    inner class ArisCoreView(context: Context) : View(context) {
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var rotation = 0f
-    private var pulse = 0f
-    private var audioLevel = 0f
-private var coreState = "IDLE"
-
-fun setCoreState(state: String) {
-    coreState = state
-
-    if (state == "IDLE") {
-        audioLevel = 0f
-    }
-
-    invalidate()
-}
-
-fun setSpeaking(active: Boolean) {
-    setCoreState(if (active) "SPEAKING" else "IDLE")
-}
-
-fun setListening(active: Boolean) {
-    setCoreState(if (active) "LISTENING" else "IDLE")
-}
-
-fun setThinking(active: Boolean) {
-    setCoreState(if (active) "THINKING" else "IDLE")
-}
-
-    fun setAudioLevel(level: Float) {
-        audioLevel = level.coerceIn(0f, 1f)
-        invalidate()
-    }
-
-    private val animation = object : Runnable {
-        override fun run() {
-    rotation += when (coreState) {
-        "THINKING" -> 3.5f
-        "LISTENING" -> 2.2f
-        "SPEAKING" -> 2.8f
-        else -> 1.2f
-    }
-
-    pulse += 0.08f
-
-    if (pulse > 6.28f) pulse = 0f
-
-    if (coreState == "SPEAKING") {
-        audioLevel = (
-            0.22f + (sin(pulse * 3f) + 1f) * 0.18f
-        ).coerceIn(0f, 1f)
-    } else if (coreState != "LISTENING") {
-        audioLevel *= 0.90f
-    }
-
-    invalidate()
-    handler.postDelayed(this, 35)
-}
-    }
-
-    init {
-        handler.post(animation)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-
-        val cx = width / 2f
-        val cy = height / 2f
-        val radius = min(width, height) * 0.32f
-        val glow = (sin(pulse.toDouble()).toFloat() + 1f) / 2f
-
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f * resources.displayMetrics.density
-        paint.color = CYAN
-        paint.alpha = (150 + glow * 105).toInt()
-
-        canvas.drawCircle(
-            cx, cy,
-            radius * (1f + audioLevel * 0.16f),
-            paint
-        )
-
-        paint.color = BLUE
-        paint.strokeWidth = 1.5f * resources.displayMetrics.density
-
-        val outer = RectF(
-            cx - radius * 1.35f,
-            cy - radius * 1.35f,
-            cx + radius * 1.35f,
-            cy + radius * 1.35f
-        )
-
-        canvas.save()
-        canvas.rotate(rotation, cx, cy)
-        canvas.drawArc(outer, 20f, 110f, false, paint)
-        canvas.drawArc(outer, 200f, 110f, false, paint)
-        canvas.restore()
-
-        paint.color = PURPLE
-        paint.strokeWidth = 1f * resources.displayMetrics.density
-
-        val inner = RectF(
-            cx - radius * 0.75f,
-            cy - radius * 0.75f,
-            cx + radius * 0.75f,
-            cy + radius * 0.75f
-        )
-
-        canvas.save()
-        canvas.rotate(-rotation * 1.4f, cx, cy)
-        canvas.drawArc(inner, 0f, 180f, false, paint)
-        canvas.drawArc(inner, 180f, 180f, false, paint)
-        canvas.restore()
-
-        paint.style = Paint.Style.FILL
-        paint.color = CYAN
-        paint.alpha = (180 + glow * 75).toInt()
-
-        canvas.drawCircle(
-            cx,
-            cy,
-            radius * (0.22f + glow * 0.04f + audioLevel * 0.10f),
-            paint
-        )
-
-        paint.color = WHITE
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = 12f * resources.displayMetrics.density
-        paint.typeface = Typeface.create(
-            "sans-serif-medium",
-            Typeface.BOLD
-        )
-
-        canvas.drawText(
-            "A.R.I.S.",
-            cx,
-            cy + radius * 1.75f,
-            paint
-        )
-    }
-
-    override fun onDetachedFromWindow() {
-        handler.removeCallbacks(animation)
-        super.onDetachedFromWindow()
-    }
-}
-}
+                override fun onError(utteranceId: String?) {
+                    handler.post {
+    
