@@ -39,6 +39,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     companion object {
         private const val PREFS = "aris_system_data"
         private const val REQUEST_AUDIO = 101
+        private const val REQUEST_NOTIFICATIONS = 102
 
         private const val CYAN = 0xFF39DFFF.toInt()
         private const val BLUE = 0xFF167DFF.toInt()
@@ -547,32 +548,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun enableReminder() {
-        ReminderManager.scheduleDailyReminder(this)
-        speak("Daily reminder enabled.")
-        Toast.makeText(
-            this,
-            "Daily reminder enabled",
-            Toast.LENGTH_SHORT
-        ).show()
+    if (Build.VERSION.SDK_INT >= 33 &&
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
+    ) {
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_NOTIFICATIONS
+        )
+        return
     }
 
-    private fun disableReminder() {
-        ReminderManager.cancelDailyReminder(this)
-        speak("Daily reminder disabled.")
-        Toast.makeText(
-            this,
-            "Daily reminder disabled",
-            Toast.LENGTH_SHORT
-        ).show()
-    }
+    ReminderManager.scheduleDailyReminder(this)
 
-    override fun onInit(status: Int) {
-        ttsReady = status == TextToSpeech.SUCCESS
-
-        if (ttsReady) {
-            textToSpeech?.language = Locale.getDefault()
-        }
-    }
+    speak("Daily reminder enabled.")
+    Toast.makeText(
+        this,
+        "Daily reminder enabled",
+        Toast.LENGTH_SHORT
+    ).show()
+}
 
     private fun speak(message: String) {
         if (ttsReady) {
@@ -606,27 +601,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(
-            requestCode, permissions, grantResults
-        )
+   override fun onRequestPermissionsResult(
+    requestCode: Int,
+    permissions: Array<out String>,
+    grantResults: IntArray
+) {
+    super.onRequestPermissionsResult(
+        requestCode, permissions, grantResults
+    )
 
-        if (requestCode == REQUEST_AUDIO) {
-            val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
+    val granted = grantResults.isNotEmpty() &&
+        grantResults[0] == PackageManager.PERMISSION_GRANTED
 
+    when (requestCode) {
+        REQUEST_AUDIO -> {
             if (granted && pendingHandsFree) {
                 handsFreeEnabled = true
                 updateVoiceButtons()
                 startListening()
             } else if (granted && pendingTalk) {
                 startListening()
-            } else {
-                speak("Microphone permission was not granted.")
+            } else if (!granted) {
                 Toast.makeText(
                     this,
                     "Microphone permission is needed for voice control.",
@@ -637,7 +632,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             pendingHandsFree = false
             pendingTalk = false
         }
+
+        REQUEST_NOTIFICATIONS -> {
+            if (granted) {
+                ReminderManager.scheduleDailyReminder(this)
+                speak("Daily reminder enabled.")
+                Toast.makeText(
+                    this,
+                    "Daily reminder enabled",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Notification permission denied. Reminder was not enabled.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
+}
 
     private fun startTalk() {
         if (listening) {
