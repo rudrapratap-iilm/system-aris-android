@@ -1027,7 +1027,29 @@ override fun onInit(status: Int) {
     private var rotation = 0f
     private var pulse = 0f
     private var audioLevel = 0f
-    private var speaking = false
+private var coreState = "IDLE"
+
+fun setCoreState(state: String) {
+    coreState = state
+
+    if (state == "IDLE") {
+        audioLevel = 0f
+    }
+
+    invalidate()
+}
+
+fun setSpeaking(active: Boolean) {
+    setCoreState(if (active) "SPEAKING" else "IDLE")
+}
+
+fun setListening(active: Boolean) {
+    setCoreState(if (active) "LISTENING" else "IDLE")
+}
+
+fun setThinking(active: Boolean) {
+    setCoreState(if (active) "THINKING" else "IDLE")
+}
 
 fun setSpeaking(active: Boolean) {
     speaking = active
@@ -1046,22 +1068,28 @@ fun setSpeaking(active: Boolean) {
 
     private val animation = object : Runnable {
         override fun run() {
-            rotation += 1.5f
-            pulse += 0.08f
+    rotation += when (coreState) {
+        "THINKING" -> 3.5f
+        "LISTENING" -> 2.2f
+        "SPEAKING" -> 2.8f
+        else -> 1.2f
+    }
 
-            if (pulse > 6.28f) pulse = 0f
+    pulse += 0.08f
 
-            if (speaking) {
-    audioLevel = (
-        0.22f + (sin(pulse * 3f) + 1f) * 0.18f
-    ).coerceIn(0f, 1f)
-} else {
-    audioLevel *= 0.90f
+    if (pulse > 6.28f) pulse = 0f
+
+    if (coreState == "SPEAKING") {
+        audioLevel = (
+            0.22f + (sin(pulse * 3f) + 1f) * 0.18f
+        ).coerceIn(0f, 1f)
+    } else if (coreState != "LISTENING") {
+        audioLevel *= 0.90f
+    }
+
+    invalidate()
+    handler.postDelayed(this, 35)
 }
-
-            invalidate()
-            handler.postDelayed(this, 35)
-        }
     }
 
     init {
