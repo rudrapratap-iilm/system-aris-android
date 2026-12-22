@@ -319,11 +319,33 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(footer, matchWrap())
     }
     private fun addSectionTitle(title: String) {
-        val view = makeText(title, 12f, CYAN, true)
-        view.letterSpacing = 0.08f
-        root.addView(view, matchWrap())
-        addSpace(8)
+    val view = makeText(title, 12f, CYAN, true).apply {
+        letterSpacing = 0.10f
     }
+
+    root.addView(view, matchWrap())
+
+    val accentLine = View(this).apply {
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                0xFF39DFFF.toInt(),
+                0xFF756BFF.toInt(),
+                0x0039DFFF
+            )
+        ).apply {
+            cornerRadius = dp(2).toFloat()
+        }
+    }
+
+    root.addView(
+        accentLine,
+        LinearLayout.LayoutParams(dp(76), dp(2)).apply {
+            topMargin = dp(7)
+            bottomMargin = dp(8)
+        }
+    )
+}
 
    private fun addPanel(content: LinearLayout.() -> Unit) {
     val panel = LinearLayout(this).apply {
