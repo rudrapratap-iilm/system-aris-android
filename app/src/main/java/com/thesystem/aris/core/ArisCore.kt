@@ -1,3 +1,4 @@
+
 package com.thesystem.aris.core
 
 import android.content.Context
@@ -44,7 +45,7 @@ object ArisCore {
         }
 
         override fun shutdown() {
-            SpeechManager.stop()
+            SpeechManager.shutdown()
         }
     }
 
@@ -77,7 +78,7 @@ object ArisCore {
     }
 
     fun stopListening() {
-        SpeechManager.stop()
+        SpeechManager.stopListening()
     }
 
     fun speak(message: String) {
