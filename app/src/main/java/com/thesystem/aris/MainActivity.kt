@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -29,6 +31,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val sessionUpdater = object : Runnable {
+        override fun run() {
+            updateSessionDetails()
+            handler.postDelayed(this, 1000)
+        }
+    }
 
     private lateinit var status: TextView
     private lateinit var log: TextView
@@ -123,6 +134,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         })
 
         layout.addView(button("COMPLETE DAILY QUEST (+20 XP)") {
+            refreshDailyCounters()
             xp += 20
             quests++
             checkLevel()
@@ -136,11 +148,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         layout.addView(button("ENABLE USAGE ACCESS") {
             try {
-                startActivity(
-                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                )
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             } catch (e: Exception) {
-                log.text = "Unable to open settings."
+                log.text = "Unable to open Usage Access settings."
             }
         })
 
@@ -166,6 +176,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(habitDetails)
 
         layout.addView(button("COMPLETE A DAILY HABIT (+10 XP)") {
+            refreshDailyCounters()
             habits++
             xp += 10
             checkLevel()
@@ -203,10 +214,48 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         refreshUsage()
     }
 
+    private fun todayKey(): String {
+        val calendar = Calendar.getInstance()
+        return "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}"
+    }
+
+    private fun refreshDailyCounters() {
+        val today = todayKey()
+
+        if (prefs.getString("habit_day", "") != today) {
+            habits = 0
+        }
+
+        if (prefs.getString("quest_day", "") != today) {
+            quests = 0
+        }
+
+        prefs.edit()
+            .putString("habit_day", today)
+            .putString("quest_day", today)
+            .apply()
+
+        updateHabitDetails()
+        updateStatus()
+    }
+
     private fun loadProgress() {
         xp = prefs.getInt("xp", 0)
         level = prefs.getInt("level", 1)
-        quests = prefs.getInt("quests", 0)
+
+        val today = todayKey()
+
+        quests = if (prefs.getString("quest_day", "") == today) {
+            prefs.getInt("quests", 0)
+        } else {
+            0
+        }
+
+        habits = if (prefs.getString("habit_day", "") == today) {
+            prefs.getInt("habits", 0)
+        } else {
+            0
+        }
 
         studyTotal = prefs.getLong("study_total", 0L)
         workoutTotal = prefs.getLong("workout_total", 0L)
@@ -214,14 +263,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         studyStart = prefs.getLong("study_start", 0L)
         workoutStart = prefs.getLong("workout_start", 0L)
 
-        val today = todayKey()
-        val savedDay = prefs.getString("habit_day", "")
-
-        habits = if (savedDay == today) {
-            prefs.getInt("habits", 0)
-        } else {
-            0
-        }
+        refreshDailyCounters()
     }
 
     private fun saveProgress() {
@@ -229,6 +271,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .putInt("xp", xp)
             .putInt("level", level)
             .putInt("quests", quests)
+            .putString("quest_day", todayKey())
             .putLong("study_total", studyTotal)
             .putLong("workout_total", workoutTotal)
             .putLong("study_start", studyStart)
@@ -236,11 +279,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .putString("habit_day", todayKey())
             .putInt("habits", habits)
             .apply()
-    }
-
-    private fun todayKey(): String {
-        val calendar = Calendar.getInstance()
-        return "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}"
     }
 
     private fun checkLevel() {
@@ -251,7 +289,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun updateStatus() {
-        status.text = "LEVEL $level • XP $xp • QUESTS $quests"
+        if (!::status.isInitialized) return
+        status.text = "LEVEL $level • XP $xp • QUESTS TODAY $quests"
+    }
+
+    private fun elapsedSince(start: Long): Long {
+        if (start <= 0L) return 0L
+        return (System.currentTimeMillis() - start).coerceAtLeast(0L)
     }
 
     private fun toggleStudy() {
@@ -260,8 +304,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             saveProgress()
             reply("Study session started.")
         } else {
-            val duration = System.currentTimeMillis() - studyStart
-            studyTotal += duration
+            studyTotal += elapsedSince(studyStart)
             studyStart = 0L
 
             xp += 10
@@ -280,8 +323,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             saveProgress()
             reply("Workout session started. Have a safe session.")
         } else {
-            val duration = System.currentTimeMillis() - workoutStart
-            workoutTotal += duration
+            workoutTotal += elapsedSince(workoutStart)
             workoutStart = 0L
 
             xp += 10
@@ -295,13 +337,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun updateSessionDetails() {
-        val studyRunning = if (studyStart > 0L) {
-            System.currentTimeMillis() - studyStart
-        } else 0L
+        if (!::studyDetails.isInitialized) return
 
-        val workoutRunning = if (workoutStart > 0L) {
-            System.currentTimeMillis() - workoutStart
-        } else 0L
+        val studyRunning = elapsedSince(studyStart)
+        val workoutRunning = elapsedSince(workoutStart)
 
         studyDetails.text =
             "Total study time: ${formatDuration(studyTotal + studyRunning)}" +
@@ -313,11 +352,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun updateHabitDetails() {
+        if (!::habitDetails.isInitialized) return
         habitDetails.text = "Habits completed today: $habits"
     }
 
     private fun formatDuration(milliseconds: Long): String {
-        val minutes = milliseconds / 60000
+        val minutes = milliseconds.coerceAtLeast(0L) / 60000
         val hours = minutes / 60
         val remaining = minutes % 60
 
@@ -355,10 +395,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun disableDailyReminder() {
-        ReminderManager.cancelDailyReminder(this)
-        prefs.edit().putBoolean(REMINDER_PREF, false).apply()
-        updateReminderDetails()
-        reply("Daily reminder disabled.")
+        try {
+            ReminderManager.cancelDailyReminder(this)
+            prefs.edit().putBoolean(REMINDER_PREF, false).apply()
+            updateReminderDetails()
+            reply("Daily reminder disabled.")
+        } catch (e: Exception) {
+            log.text = "Could not disable the reminder."
+        }
     }
 
     private fun updateReminderDetails() {
@@ -384,36 +428,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             grantResults
         )
 
-        if (requestCode == MICROPHONE_PERMISSION_REQUEST) {
-            if (grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
-            ) {
-                startListening()
-            } else {
-                reply("Microphone permission is required for voice commands.")
+        when (requestCode) {
+            MICROPHONE_PERMISSION_REQUEST -> {
+                if (grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                ) {
+                    startListening()
+                } else {
+                    reply("Microphone permission is required for voice commands.")
+                }
             }
-        }
 
-        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
-            if (grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
-            ) {
-                scheduleReminder()
-            } else {
-                reply("Notification permission was not granted. Reminders are off.")
+            NOTIFICATION_PERMISSION_REQUEST -> {
+                if (grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                ) {
+                    scheduleReminder()
+                } else {
+                    reply("Notification permission was not granted. Reminders are off.")
+                }
             }
         }
     }
 
     private fun hasUsageAccess(): Boolean {
-        val appOps = getSystemService(Context.APP_OPS_SERVICE)
-            as AppOpsManager
+        return try {
+            val appOps = getSystemService(Context.APP_OPS_SERVICE)
+                as AppOpsManager
 
-        return appOps.checkOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            applicationInfo.uid,
-            packageName
-        ) == AppOpsManager.MODE_ALLOWED
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                applicationInfo.uid,
+                packageName
+            ) == AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) {
+            false
+        }
     }
 
     private fun refreshUsage() {
@@ -421,16 +471,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         if (!hasUsageAccess()) {
             usageDetails.text =
-                "Enable Usage Access to monitor screen time."
+                "Enable Usage Access to view your screen-time estimate."
             return
         }
 
         try {
-            val calendar = Calendar.getInstance()
-            calendar.set(Calendar.HOUR_OF_DAY, 0)
-            calendar.set(Calendar.MINUTE, 0)
-            calendar.set(Calendar.SECOND, 0)
-            calendar.set(Calendar.MILLISECOND, 0)
+            val calendar = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
 
             val manager = getSystemService(Context.USAGE_STATS_SERVICE)
                 as UsageStatsManager
@@ -442,12 +493,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             )
 
             if (stats.isNullOrEmpty()) {
-                usageDetails.text = "No usage data available."
+                usageDetails.text = "No usage data available yet."
                 return
             }
 
             val appUsage = stats
-                .filter { it.totalTimeInForeground > 0 }
+                .filter { it.totalTimeInForeground > 0L }
                 .sortedByDescending { it.totalTimeInForeground }
 
             dailyUsageMs = appUsage.sumOf {
@@ -455,14 +506,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             val details = StringBuilder()
-            details.append("TODAY: ${formatDuration(dailyUsageMs)}\n")
+            details.append("TODAY (ESTIMATE): ${formatDuration(dailyUsageMs)}\n")
             details.append("TOP USED APPS\n")
 
             for (item in appUsage.take(5)) {
                 val appName = try {
                     packageManager.getApplicationLabel(
                         packageManager.getApplicationInfo(
-                            item.packageName, 0
+                            item.packageName,
+                            0
                         )
                     ).toString()
                 } catch (e: Exception) {
@@ -482,10 +534,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening() {
-
-        // Request microphone permission before speech recognition.
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(
                 arrayOf(Manifest.permission.RECORD_AUDIO),
@@ -581,7 +631,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 refreshUsage()
                 reply(
                     if (hasUsageAccess()) {
-                        "Your recorded screen time is ${formatDuration(dailyUsageMs)}."
+                        "Your recorded screen time estimate is ${formatDuration(dailyUsageMs)}."
                     } else {
                         "Please enable Usage Access first."
                     }
@@ -610,19 +660,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             command.contains("habit") -> {
+                refreshDailyCounters()
                 reply("You have completed $habits habits today.")
             }
 
             command.contains("status") ||
             command.contains("level") -> {
+                refreshDailyCounters()
                 reply(
-                    "Your level is $level. You have $xp XP and $quests completed quests."
+                    "Your level is $level. You have $xp XP and $quests quests completed today."
                 )
             }
 
             command.contains("quest") ||
             command.contains("mission") -> {
-                reply("Your daily quest is to complete a useful study or skill session.")
+                refreshDailyCounters()
+                reply("You have completed $quests quests today.")
             }
 
             command.contains("hello") ||
@@ -653,21 +706,34 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        refreshDailyCounters()
+        handler.removeCallbacks(sessionUpdater)
+        handler.post(sessionUpdater)
 
         if (::usageDetails.isInitialized) {
             refreshUsage()
-            updateSessionDetails()
             updateReminderDetails()
         }
     }
 
+    override fun onPause() {
+        handler.removeCallbacks(sessionUpdater)
+        super.onPause()
+    }
+
     override fun onInit(statusCode: Int) {
         if (statusCode == TextToSpeech.SUCCESS) {
-            tts?.language = Locale.getDefault()
+            val result = tts?.setLanguage(Locale.getDefault())
+            if (result == TextToSpeech.LANG_MISSING_DATA ||
+                result == TextToSpeech.LANG_NOT_SUPPORTED
+            ) {
+                log.text = "Default voice language is unavailable."
+            }
         }
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(sessionUpdater)
         recognizer?.destroy()
         recognizer = null
         tts?.shutdown()
