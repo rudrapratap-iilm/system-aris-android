@@ -1,8 +1,10 @@
+
 package com.thesystem.aris
 
 import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
+import android.content.Context
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
@@ -11,16 +13,25 @@ import android.widget.*
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
+
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
+
     private lateinit var status: TextView
     private lateinit var log: TextView
+
     private var xp = 0
     private var level = 1
     private var quests = 0
 
+    private val prefs by lazy {
+        getSharedPreferences("THE_SYSTEM_MEMORY", Context.MODE_PRIVATE)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        loadProgress()
         tts = TextToSpeech(this, this)
 
         val layout = LinearLayout(this).apply {
@@ -60,12 +71,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener {
                 xp += 20
                 quests++
-                if (xp >= level * 100) {
+
+                while (xp >= level * 100) {
                     xp -= level * 100
                     level++
                 }
+
+                saveProgress()
                 updateStatus()
-                reply("Quest recorded. Your progress has been updated.")
+                reply("Quest recorded. Your progress has been saved.")
             }
         }
 
@@ -83,8 +97,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(log)
 
         setContentView(layout)
+
         updateStatus()
-        log.text = "ARIS online. Tap the voice button to speak."
+        log.text = "ARIS online. Memory loaded. Tap the voice button to speak."
+    }
+
+    private fun loadProgress() {
+        xp = prefs.getInt("xp", 0)
+        level = prefs.getInt("level", 1)
+        quests = prefs.getInt("quests", 0)
+    }
+
+    private fun saveProgress() {
+        prefs.edit()
+            .putInt("xp", xp)
+            .putInt("level", level)
+            .putInt("quests", quests)
+            .apply()
     }
 
     private fun updateStatus() {
@@ -102,22 +131,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         recognizer?.setRecognitionListener(
             object : android.speech.RecognitionListener {
+
                 override fun onReadyForSpeech(params: Bundle?) {
                     log.text = "Listening..."
                 }
+
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
+
                 override fun onError(error: Int) {
                     log.text = "Couldn't hear you. Please try again."
                 }
+
                 override fun onResults(results: Bundle?) {
                     val words = results?.getStringArrayList(
                         SpeechRecognizer.RESULTS_RECOGNITION
                     )?.firstOrNull().orEmpty()
+
                     handleCommand(words)
                 }
+
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             }
@@ -128,8 +163,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to ARIS")
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE,
+                Locale.getDefault()
+            )
+            putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                "Speak to ARIS"
+            )
         }
 
         recognizer?.startListening(intent)
@@ -139,26 +180,44 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val command = raw.lowercase(Locale.getDefault())
 
         when {
-            command.contains("status") || command.contains("level") ->
-                reply("Your level is $level. You have $xp XP and $quests completed quests.")
+            command.contains("status") ||
+            command.contains("level") ->
+                reply(
+                    "Your level is $level. You have $xp XP and $quests completed quests."
+                )
 
-            command.contains("quest") || command.contains("mission") ->
-                reply("Your daily quest is to complete a useful study or skill session.")
+            command.contains("quest") ||
+            command.contains("mission") ->
+                reply(
+                    "Your daily quest is to complete a useful study or skill session."
+                )
 
             command.contains("study") ->
-                reply("Start with one focused and manageable study session.")
+                reply(
+                    "Start with one focused and manageable study session."
+                )
 
-            command.contains("hello") || command.contains("hey") ->
-                reply("Hello. ARIS is online. How can I help?")
+            command.contains("hello") ||
+            command.contains("hey") ->
+                reply(
+                    "Hello. ARIS is online. How can I help?"
+                )
 
             else ->
-                reply("I heard: $raw. Try asking for your status or daily quest.")
+                reply(
+                    "I heard: $raw. Try asking for your status or daily quest."
+                )
         }
     }
 
     private fun reply(message: String) {
         log.text = "ARIS: $message"
-        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "aris_reply")
+        tts?.speak(
+            message,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "aris_reply"
+        )
     }
 
     override fun onInit(statusCode: Int) {
