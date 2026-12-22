@@ -24,11 +24,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var log: TextView
     private lateinit var usageDetails: TextView
+    private lateinit var studyDetails: TextView
+    private lateinit var workoutDetails: TextView
+    private lateinit var habitDetails: TextView
 
     private var xp = 0
     private var level = 1
     private var quests = 0
     private var dailyUsageMs = 0L
+
+    private var studyStart = 0L
+    private var workoutStart = 0L
+    private var studyTotal = 0L
+    private var workoutTotal = 0L
+    private var habits = 0
 
     private val prefs by lazy {
         getSharedPreferences("THE_SYSTEM_MEMORY", Context.MODE_PRIVATE)
@@ -46,6 +55,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setBackgroundColor(0xFF07111F.toInt())
         }
 
+        fun heading(text: String): TextView {
+            return TextView(this).apply {
+                this.text = text
+                textSize = 19f
+                setTextColor(0xFF62D9FF.toInt())
+                setPadding(0, 24, 0, 10)
+            }
+        }
+
+        fun info(text: String): TextView {
+            return TextView(this).apply {
+                this.text = text
+                textSize = 15f
+                setTextColor(0xFFE3EDF7.toInt())
+                setPadding(4, 8, 4, 12)
+            }
+        }
+
+        fun button(text: String, action: () -> Unit): Button {
+            return Button(this).apply {
+                this.text = text
+                setOnClickListener { action() }
+            }
+        }
+
         val title = TextView(this).apply {
             text = "THE SYSTEM"
             textSize = 30f
@@ -60,88 +94,96 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER
         }
 
-        status = TextView(this).apply {
-            textSize = 17f
-            setTextColor(0xFFFFFFFF.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 32, 0, 24)
+        status = info("")
+        status.gravity = Gravity.CENTER
+
+        val talk = button("TAP TO TALK TO ARIS") {
+            startListening()
         }
 
-        val talk = Button(this).apply {
-            text = "TAP TO TALK TO ARIS"
-            setOnClickListener { startListening() }
+        val quest = button("COMPLETE DAILY QUEST (+20 XP)") {
+            xp += 20
+            quests++
+            checkLevel()
+            saveProgress()
+            updateStatus()
+            reply("Quest recorded. Twenty experience points awarded.")
         }
 
-        val quest = Button(this).apply {
-            text = "COMPLETE DAILY QUEST (+20 XP)"
-            setOnClickListener {
-                xp += 20
-                quests++
+        usageDetails = info("Screen time: Checking...")
 
-                while (xp >= level * 100) {
-                    xp -= level * 100
-                    level++
-                }
+        val studyTitle = heading("STUDY INTELLIGENCE")
+        studyDetails = info("Study time: 0 minutes")
 
-                saveProgress()
-                updateStatus()
-                reply("Quest recorded. Your progress has been saved.")
-            }
+        val workoutTitle = heading("WORKOUT INTELLIGENCE")
+        workoutDetails = info("Workout time: 0 minutes")
+
+        habitDetails = info("Habits completed today: 0")
+
+        val habitButton = button("COMPLETE A DAILY HABIT (+10 XP)") {
+            habits++
+            xp += 10
+            checkLevel()
+            saveProgress()
+            updateStatus()
+            updateHabitDetails()
+            reply("Habit recorded. Ten experience points awarded.")
         }
 
-        val usageTitle = TextView(this).apply {
-            text = "ACTIVITY INTELLIGENCE"
-            textSize = 19f
-            setTextColor(0xFF62D9FF.toInt())
-            setPadding(0, 30, 0, 12)
-        }
-
-        usageDetails = TextView(this).apply {
-            textSize = 15f
-            setTextColor(0xFFE3EDF7.toInt())
-            setPadding(4, 8, 4, 12)
-            text = "Screen time: Checking..."
-        }
-
-        val permissionButton = Button(this).apply {
-            text = "ENABLE USAGE ACCESS"
-            setOnClickListener {
-                try {
-                    startActivity(
-                        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                    )
-                } catch (e: Exception) {
-                    log.text = "Unable to open Usage Access settings."
-                }
-            }
-        }
-
-        val refreshButton = Button(this).apply {
-            text = "REFRESH SCREEN TIME"
-            setOnClickListener { refreshUsage() }
-        }
-
-        log = TextView(this).apply {
-            textSize = 15f
-            setTextColor(0xFFE3EDF7.toInt())
-            setPadding(4, 24, 4, 0)
-        }
+        log = info("ARIS online.")
 
         layout.addView(title)
         layout.addView(subtitle)
         layout.addView(status)
         layout.addView(talk)
         layout.addView(quest)
-        layout.addView(usageTitle)
+
+        layout.addView(heading("ACTIVITY INTELLIGENCE"))
         layout.addView(usageDetails)
-        layout.addView(permissionButton)
-        layout.addView(refreshButton)
+
+        layout.addView(button("ENABLE USAGE ACCESS") {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                )
+            } catch (e: Exception) {
+                log.text = "Unable to open settings."
+            }
+        })
+
+        layout.addView(button("REFRESH SCREEN TIME") {
+            refreshUsage()
+        })
+
+        layout.addView(studyTitle)
+        layout.addView(studyDetails)
+        layout.addView(button("START / FINISH STUDY SESSION") {
+            toggleStudy()
+        })
+
+        layout.addView(workoutTitle)
+        layout.addView(workoutDetails)
+        layout.addView(button("START / FINISH WORKOUT SESSION") {
+            toggleWorkout()
+        })
+
+        layout.addView(heading("DAILY HABITS"))
+        layout.addView(habitDetails)
+        layout.addView(habitButton)
+
+        layout.addView(heading("SYSTEM LOG"))
         layout.addView(log)
 
-        setContentView(layout)
+        setContentView(
+            ScrollView(this).apply {
+                addView(layout)
+                setBackgroundColor(0xFF07111F.toInt())
+            }
+        )
 
         updateStatus()
-        log.text = "ARIS online. Local memory loaded."
+        updateSessionDetails()
+        updateHabitDetails()
         refreshUsage()
     }
 
@@ -149,6 +191,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         xp = prefs.getInt("xp", 0)
         level = prefs.getInt("level", 1)
         quests = prefs.getInt("quests", 0)
+
+        studyTotal = prefs.getLong("study_total", 0L)
+        workoutTotal = prefs.getLong("workout_total", 0L)
+
+        studyStart = prefs.getLong("study_start", 0L)
+        workoutStart = prefs.getLong("workout_start", 0L)
+
+        val today = todayKey()
+        val savedDay = prefs.getString("habit_day", "")
+
+        habits = if (savedDay == today) {
+            prefs.getInt("habits", 0)
+        } else {
+            0
+        }
     }
 
     private fun saveProgress() {
@@ -156,24 +213,117 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .putInt("xp", xp)
             .putInt("level", level)
             .putInt("quests", quests)
+            .putLong("study_total", studyTotal)
+            .putLong("workout_total", workoutTotal)
+            .putLong("study_start", studyStart)
+            .putLong("workout_start", workoutStart)
+            .putString("habit_day", todayKey())
+            .putInt("habits", habits)
             .apply()
+    }
+
+    private fun todayKey(): String {
+        return Calendar.getInstance().let {
+            "${it.get(Calendar.YEAR)}-${it.get(Calendar.DAY_OF_YEAR)}"
+        }
+    }
+
+    private fun checkLevel() {
+        while (xp >= level * 100) {
+            xp -= level * 100
+            level++
+        }
     }
 
     private fun updateStatus() {
         status.text = "LEVEL $level • XP $xp • QUESTS $quests"
     }
 
+    private fun toggleStudy() {
+        if (studyStart == 0L) {
+            studyStart = System.currentTimeMillis()
+            saveProgress()
+            reply("Study session started.")
+        } else {
+            val duration = System.currentTimeMillis() - studyStart
+
+            studyTotal += duration
+            studyStart = 0L
+
+            xp += 10
+            checkLevel()
+            saveProgress()
+            updateStatus()
+            reply("Study session completed. Ten experience points awarded.")
+        }
+
+        updateSessionDetails()
+    }
+
+    private fun toggleWorkout() {
+        if (workoutStart == 0L) {
+            workoutStart = System.currentTimeMillis()
+            saveProgress()
+            reply("Workout session started. Have a safe session.")
+        } else {
+            val duration = System.currentTimeMillis() - workoutStart
+
+            workoutTotal += duration
+            workoutStart = 0L
+
+            xp += 10
+            checkLevel()
+            saveProgress()
+            updateStatus()
+            reply("Workout session recorded. Ten experience points awarded.")
+        }
+
+        updateSessionDetails()
+    }
+
+    private fun updateSessionDetails() {
+        val studyRunning = if (studyStart > 0L) {
+            System.currentTimeMillis() - studyStart
+        } else 0L
+
+        val workoutRunning = if (workoutStart > 0L) {
+            System.currentTimeMillis() - workoutStart
+        } else 0L
+
+        studyDetails.text =
+            "Total study time: ${formatDuration(studyTotal + studyRunning)}" +
+            if (studyStart > 0L) "\nStatus: Session running" else "\nStatus: Inactive"
+
+        workoutDetails.text =
+            "Total workout time: ${formatDuration(workoutTotal + workoutRunning)}" +
+            if (workoutStart > 0L) "\nStatus: Session running" else "\nStatus: Inactive"
+    }
+
+    private fun updateHabitDetails() {
+        habitDetails.text = "Habits completed today: $habits"
+    }
+
+    private fun formatDuration(milliseconds: Long): String {
+        val minutes = milliseconds / 60000
+        val hours = minutes / 60
+        val remaining = minutes % 60
+
+        return if (hours > 0) {
+            "${hours}h ${remaining}m"
+        } else {
+            "${remaining}m"
+        }
+    }
+
     private fun hasUsageAccess(): Boolean {
         val appOps = getSystemService(Context.APP_OPS_SERVICE)
                 as AppOpsManager
 
-        val mode = appOps.checkOpNoThrow(
+        return appOps.checkOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS,
             applicationInfo.uid,
             packageName
-        )
-
-        return mode == AppOpsManager.MODE_ALLOWED
+        ) == AppOpsManager.MODE_ALLOWED
     }
 
     private fun refreshUsage() {
@@ -181,7 +331,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         if (!hasUsageAccess()) {
             usageDetails.text =
-                "Screen time unavailable.\nEnable Usage Access to begin monitoring."
+                "Enable Usage Access to monitor screen time."
             return
         }
 
@@ -192,20 +342,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             calendar.set(Calendar.SECOND, 0)
             calendar.set(Calendar.MILLISECOND, 0)
 
-            val start = calendar.timeInMillis
-            val end = System.currentTimeMillis()
-
             val manager = getSystemService(Context.USAGE_STATS_SERVICE)
                     as UsageStatsManager
 
             val stats = manager.queryUsageStats(
                 UsageStatsManager.INTERVAL_DAILY,
-                start,
-                end
+                calendar.timeInMillis,
+                System.currentTimeMillis()
             )
 
             if (stats.isNullOrEmpty()) {
-                usageDetails.text = "No usage information available yet."
+                usageDetails.text = "No usage data available."
                 return
             }
 
@@ -217,50 +364,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 it.totalTimeInForeground
             }
 
-            val total = formatDuration(dailyUsageMs)
-
             val details = StringBuilder()
-            details.append("TODAY'S SCREEN TIME\n")
-            details.append(total)
-            details.append("\n\nTOP USED APPS\n")
+            details.append("TODAY: ${formatDuration(dailyUsageMs)}\n")
+            details.append("TOP USED APPS\n")
 
             for (item in appUsage.take(5)) {
                 val appName = try {
                     packageManager.getApplicationLabel(
                         packageManager.getApplicationInfo(
-                            item.packageName,
-                            0
+                            item.packageName, 0
                         )
                     ).toString()
                 } catch (e: Exception) {
                     item.packageName
                 }
 
-                details.append(appName)
-                details.append(" — ")
                 details.append(
-                    formatDuration(item.totalTimeInForeground)
+                    "$appName — ${formatDuration(item.totalTimeInForeground)}\n"
                 )
-                details.append("\n")
             }
 
             usageDetails.text = details.toString()
-            log.text = "Screen-time information updated."
 
         } catch (e: Exception) {
             usageDetails.text = "Unable to read usage information."
-        }
-    }
-
-    private fun formatDuration(milliseconds: Long): String {
-        val minutes = milliseconds / 60000
-        val hours = minutes / 60
-        val remainingMinutes = minutes % 60
-
-        return if (hours > 0) {
-            "${hours}h ${remainingMinutes}m"
-        } else {
-            "${remainingMinutes}m"
         }
     }
 
@@ -330,17 +457,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.contains("phone usage") ||
             command.contains("usage") -> {
                 refreshUsage()
+                reply(
+                    if (hasUsageAccess()) {
+                        "Your recorded screen time is ${formatDuration(dailyUsageMs)}."
+                    } else {
+                        "Please enable Usage Access first."
+                    }
+                )
+            }
 
-                if (hasUsageAccess()) {
-                    reply(
-                        "Your recorded screen time today is " +
-                        formatDuration(dailyUsageMs)
-                    )
-                } else {
-                    reply(
-                        "Please enable Usage Access in Android settings."
-                    )
-                }
+            command.contains("study") -> {
+                reply(
+                    if (studyStart > 0L) {
+                        "Your study session is running."
+                    } else {
+                        "Your recorded study time is ${formatDuration(studyTotal)}."
+                    }
+                )
+            }
+
+            command.contains("workout") ||
+            command.contains("exercise") -> {
+                reply(
+                    if (workoutStart > 0L) {
+                        "Your workout session is running."
+                    } else {
+                        "Your recorded workout time is ${formatDuration(workoutTotal)}."
+                    }
+                )
+            }
+
+            command.contains("habit") -> {
+                reply("You have completed $habits habits today.")
             }
 
             command.contains("status") ||
@@ -352,15 +500,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
             command.contains("quest") ||
             command.contains("mission") -> {
-                reply(
-                    "Your daily quest is to complete a useful study or skill session."
-                )
-            }
-
-            command.contains("study") -> {
-                reply(
-                    "Start with one focused and manageable study session."
-                )
+                reply("Your daily quest is to complete a useful study or skill session.")
             }
 
             command.contains("hello") ||
@@ -369,9 +509,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             else -> {
-                reply(
-                    "I heard: $raw. Try asking for your status, screen time or daily quest."
-                )
+                reply("I heard: $raw. Ask me about your status, study, workout or screen time.")
             }
         }
     }
@@ -392,6 +530,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         if (::usageDetails.isInitialized) {
             refreshUsage()
+            updateSessionDetails()
         }
     }
 
@@ -407,5 +546,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 }
+
+
 
 
