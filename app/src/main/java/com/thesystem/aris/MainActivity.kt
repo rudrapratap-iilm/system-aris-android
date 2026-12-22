@@ -618,34 +618,139 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun handleCommand(raw: String) {
-        val command = raw.lowercase(Locale.getDefault())
+    val command = raw.lowercase(Locale.getDefault())
 
-        when {
-            command.contains("reminder") -> {
-                val enabled = prefs.getBoolean(REMINDER_PREF, false)
-                reply(
-                    if (enabled) {
-                        "Your daily reminder is enabled for 6 PM."
-                    } else {
-                        "Your daily reminder is currently disabled."
-                    }
-                )
+    when {
+        command.contains("reminder") -> {
+            val enabled = getSharedPreferences(
+                "THE_SYSTEM_MEMORY",
+                Context.MODE_PRIVATE
+            ).getBoolean("reminder_enabled", false)
+
+            reply(
+                if (enabled) {
+                    "Your daily reminder is enabled."
+                } else {
+                    "Your daily reminder is disabled. You can enable it using the reminder button."
+                }
+            )
+        }
+
+        command.contains("screen time") ||
+        command.contains("phone usage") ||
+        command.contains("usage") -> {
+            refreshUsage()
+
+            if (hasUsageAccess()) {
+                val minutes = dailyUsageMs / 60000L
+                reply("Your estimated phone usage today is $minutes minutes.")
+            } else {
+                reply("Please enable Usage Access in Android settings to check your phone usage.")
             }
+        }
 
-            command.contains("screen time") ||
-            command.contains("phone usage") ||
-            command.contains("usage") -> {
-                refreshUsage()
-                reply(
-                    if (hasUsageAccess()) {
-                        "Your recorded screen time estimate is ${formatDuration(dailyUsageMs)}."
-                    } else {
-                        "Please enable Usage Access first."
-                    }
-                )
-            }
+        command.contains("study") -> {
+            reply(
+                if (studyStart > 0L) {
+                    "Your study session is running."
+                } else {
+                    "Your study session is not running. Tap the study button to start."
+                }
+            )
+        }
 
-            command.contains("study") -> {
-                reply(
-                    if (studyStart > 0L) {
-                        "Your study session is runni
+        command.contains("workout") ||
+        command.contains("exercise") -> {
+            reply(
+                if (workoutStart > 0L) {
+                    "Your workout session is running."
+                } else {
+                    "Your workout session is not running. Tap the workout button to start."
+                }
+            )
+        }
+
+        command.contains("quest") -> {
+            reply("Open your daily quests and tap a quest when you complete it.")
+        }
+
+        command.contains("habit") -> {
+            reply("Open your habits section and tap a habit to mark it complete.")
+        }
+
+        command.contains("hello") ||
+        command == "hi" ||
+        command.contains("hey") -> {
+            reply("Hello. A.R.I.S. is online. What would you like to do?")
+        }
+
+        command.contains("help") ||
+        command.contains("commands") -> {
+            reply(
+                "You can ask about reminders, screen time, study sessions, workouts, habits, and quests."
+            )
+        }
+
+        else -> {
+            reply(
+                "I did not understand that command. Say help to hear the available commands."
+            )
+        }
+    }
+}
+
+private fun reply(message: String) {
+    if (::log.isInitialized) {
+        log.text = message
+    }
+
+    tts?.speak(
+        message,
+        TextToSpeech.QUEUE_FLUSH,
+        null,
+        "aris_reply"
+    )
+}
+
+override fun onInit(status: Int) {
+    if (status == TextToSpeech.SUCCESS) {
+        tts?.language = Locale.getDefault()
+
+        if (::log.isInitialized) {
+            log.text = "A.R.I.S. voice system ready."
+        }
+    }
+}
+
+override fun onResume() {
+    super.onResume()
+
+    refreshDailyCounters()
+    refreshUsage()
+    updateReminderDetails()
+
+    handler.removeCallbacks(sessionUpdater)
+    handler.post(sessionUpdater)
+}
+
+override fun onPause() {
+    handler.removeCallbacks(sessionUpdater)
+    super.onPause()
+}
+
+override fun onDestroy() {
+    handler.removeCallbacks(sessionUpdater)
+
+    try {
+        recognizer?.destroy()
+    } catch (_: Exception) {
+    }
+
+    try {
+        tts?.stop()
+        tts?.shutdown()
+    } catch (_: Exception) {
+    }
+
+    super.onDestroy()
+}
