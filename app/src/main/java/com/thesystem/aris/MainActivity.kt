@@ -1,17 +1,19 @@
+
 package com.thesystem.aris
 
 import android.Manifest
 import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.content.Intent
-import android.content.Context
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.RecognitionListener
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.widget.*
@@ -21,6 +23,7 @@ import java.util.Locale
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     companion object {
+        private const val MICROPHONE_PERMISSION_REQUEST = 5002
         private const val NOTIFICATION_PERMISSION_REQUEST = 5001
         private const val REMINDER_PREF = "reminder_enabled"
     }
@@ -105,55 +108,38 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         status = info("")
         status.gravity = Gravity.CENTER
 
-        val talk = button("TAP TO TALK TO ARIS") {
-            startListening()
-        }
+        usageDetails = info("Screen time: Checking...")
+        studyDetails = info("Study time: 0 minutes")
+        workoutDetails = info("Workout time: 0 minutes")
+        habitDetails = info("Habits completed today: 0")
+        reminderDetails = info("Daily reminder: Checking...")
+        log = info("ARIS online.")
 
-        val quest = button("COMPLETE DAILY QUEST (+20 XP)") {
+        layout.addView(title)
+        layout.addView(subtitle)
+        layout.addView(status)
+
+        layout.addView(button("TAP TO TALK TO ARIS") {
+            startListening()
+        })
+
+        layout.addView(button("COMPLETE DAILY QUEST (+20 XP)") {
             xp += 20
             quests++
             checkLevel()
             saveProgress()
             updateStatus()
             reply("Quest recorded. Twenty experience points awarded.")
-        }
-
-        usageDetails = info("Screen time: Checking...")
-
-        val studyTitle = heading("STUDY INTELLIGENCE")
-        studyDetails = info("Study time: 0 minutes")
-
-        val workoutTitle = heading("WORKOUT INTELLIGENCE")
-        workoutDetails = info("Workout time: 0 minutes")
-
-        habitDetails = info("Habits completed today: 0")
-
-        val habitButton = button("COMPLETE A DAILY HABIT (+10 XP)") {
-            habits++
-            xp += 10
-            checkLevel()
-            saveProgress()
-            updateStatus()
-            updateHabitDetails()
-            reply("Habit recorded. Ten experience points awarded.")
-        }
-
-        reminderDetails = info("Daily reminder: Checking...")
-
-        log = info("ARIS online.")
-
-        layout.addView(title)
-        layout.addView(subtitle)
-        layout.addView(status)
-        layout.addView(talk)
-        layout.addView(quest)
+        })
 
         layout.addView(heading("ACTIVITY INTELLIGENCE"))
         layout.addView(usageDetails)
 
         layout.addView(button("ENABLE USAGE ACCESS") {
             try {
-                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                startActivity(
+                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                )
             } catch (e: Exception) {
                 log.text = "Unable to open settings."
             }
@@ -163,21 +149,32 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             refreshUsage()
         })
 
-        layout.addView(studyTitle)
+        layout.addView(heading("STUDY INTELLIGENCE"))
         layout.addView(studyDetails)
+
         layout.addView(button("START / FINISH STUDY SESSION") {
             toggleStudy()
         })
 
-        layout.addView(workoutTitle)
+        layout.addView(heading("WORKOUT INTELLIGENCE"))
         layout.addView(workoutDetails)
+
         layout.addView(button("START / FINISH WORKOUT SESSION") {
             toggleWorkout()
         })
 
         layout.addView(heading("DAILY HABITS"))
         layout.addView(habitDetails)
-        layout.addView(habitButton)
+
+        layout.addView(button("COMPLETE A DAILY HABIT (+10 XP)") {
+            habits++
+            xp += 10
+            checkLevel()
+            saveProgress()
+            updateStatus()
+            updateHabitDetails()
+            reply("Habit recorded. Ten experience points awarded.")
+        })
 
         layout.addView(heading("A.R.I.S. REMINDERS"))
         layout.addView(reminderDetails)
@@ -243,9 +240,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun todayKey(): String {
-        return Calendar.getInstance().let {
-            "${it.get(Calendar.YEAR)}-${it.get(Calendar.DAY_OF_YEAR)}"
-        }
+        val calendar = Calendar.getInstance()
+        return "${calendar.get(Calendar.YEAR)}-${calendar.get(Calendar.DAY_OF_YEAR)}"
     }
 
     private fun checkLevel() {
@@ -389,6 +385,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             grantResults
         )
 
+        if (requestCode == MICROPHONE_PERMISSION_REQUEST) {
+            if (grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            ) {
+                startListening()
+            } else {
+                reply("Microphone permission is required for voice commands.")
+            }
+        }
+
         if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
             if (grantResults.isNotEmpty() &&
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
@@ -477,61 +483,82 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening() {
+
+        // Request microphone permission before speech recognition.
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                MICROPHONE_PERMISSION_REQUEST
+            )
+            return
+        }
+
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             reply("Speech recognition is unavailable.")
             return
         }
 
-        recognizer?.destroy()
-        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        try {
+            recognizer?.destroy()
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this)
 
-        recognizer?.setRecognitionListener(
-            object : android.speech.RecognitionListener {
+            recognizer?.setRecognitionListener(
+                object : RecognitionListener {
 
-                override fun onReadyForSpeech(params: Bundle?) {
-                    log.text = "Listening..."
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        log.text = "Listening..."
+                    }
+
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+
+                    override fun onError(error: Int) {
+                        log.text = "Couldn't hear you. Please try again."
+                    }
+
+                    override fun onResults(results: Bundle?) {
+                        val words = results?.getStringArrayList(
+                            SpeechRecognizer.RESULTS_RECOGNITION
+                        )?.firstOrNull().orEmpty()
+
+                        if (words.isNotBlank()) {
+                            handleCommand(words)
+                        } else {
+                            reply("I couldn't understand that. Please try again.")
+                        }
+                    }
+
+                    override fun onPartialResults(partialResults: Bundle?) {}
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
                 }
+            )
 
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
-                override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
-
-                override fun onError(error: Int) {
-                    log.text = "Couldn't hear you. Please try again."
-                }
-
-                override fun onResults(results: Bundle?) {
-                    val words = results?.getStringArrayList(
-                        SpeechRecognizer.RESULTS_RECOGNITION
-                    )?.firstOrNull().orEmpty()
-
-                    handleCommand(words)
-                }
-
-                override fun onPartialResults(partialResults: Bundle?) {}
-                override fun onEvent(eventType: Int, params: Bundle?) {}
+            val intent = Intent(
+                RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+            ).apply {
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                )
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE,
+                    Locale.getDefault()
+                )
+                putExtra(
+                    RecognizerIntent.EXTRA_PROMPT,
+                    "Speak to ARIS"
+                )
             }
-        )
 
-        val intent = Intent(
-            RecognizerIntent.ACTION_RECOGNIZE_SPEECH
-        ).apply {
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            )
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE,
-                Locale.getDefault()
-            )
-            putExtra(
-                RecognizerIntent.EXTRA_PROMPT,
-                "Speak to ARIS"
-            )
+            recognizer?.startListening(intent)
+
+        } catch (e: Exception) {
+            reply("Unable to start voice recognition. Please try again.")
         }
-
-        recognizer?.startListening(intent)
     }
 
     private fun handleCommand(raw: String) {
@@ -605,7 +632,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             else -> {
-                reply("I heard: $raw. Ask me about your status, study, workout, screen time or reminders.")
+                reply(
+                    "I heard: $raw. Ask me about your status, study, workout, screen time or reminders."
+                )
             }
         }
     }
@@ -641,7 +670,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         recognizer?.destroy()
+        recognizer = null
         tts?.shutdown()
+        tts = null
         super.onDestroy()
     }
 }
