@@ -1,29 +1,45 @@
-# THE SYSTEM + A.R.I.S. — Android starter
 
-A small native Android prototype for the SYSTEM progression screen and A.R.I.S. voice interaction.
+# THE SYSTEM + A.R.I.S.
+
+A native Android personal productivity and progression app.
 
 ## Current features
-- Native Android app screen
-- Tap-to-talk speech recognition using Android's speech service
-- Spoken replies using Android TextToSpeech
-- Basic status, quest, study and greeting commands
-- Simple XP, level and quest counter
-- GitHub Actions workflow to build a debug APK
 
-## Build from an Android phone
-1. Extract this ZIP.
-2. Create a GitHub repository named `system-aris-android`.
-3. Upload the project contents, preserving folders. Ensure `.github/workflows/build-apk.yml` is present.
-4. Open the repository's Actions tab and run **Build THE SYSTEM ARIS APK**.
-5. Download the `the-system-aris-debug-apk` artifact and extract `app-debug.apk`.
-6. Install the APK. Android may ask you to allow installation from the browser or file manager.
+- Dark SYSTEM-themed dashboard
+- XP and level progression
+- Daily quest and habit counters
+- Study and workout session timers
+- Android Usage Access screen-time estimates
+- Tap-to-talk voice recognition
+- Spoken responses through Android TextToSpeech
+- Daily 6:00 PM reminders
+- Restore enabled reminders after device restart
+- Local progress storage using SharedPreferences
+- Manual GitHub Actions debug APK workflow
+
+## Permissions
+
+- Microphone: used only when the user taps the voice button.
+- Usage Access: optional, for approximate app usage statistics.
+- Notifications: needed to display reminders.
+- Boot completed: restores a previously enabled reminder after restart.
 
 ## Important limitations
-This is an early starter, not a complete always-on assistant. It does not yet include a wake phrase, background microphone service, automatic phone-usage tracking, Health Connect, persistent database, scheduled reminders, or AI/cloud reasoning. Android requires explicit permissions and visible user controls for sensitive access. Always-listening while locked is not promised.
 
-## Next development stages
-1. Add local persistent storage.
-2. Add consent-based UsageStats access and user-controlled activity tracking.
-3. Add safe reminders and study timers.
-4. Add Health Connect only if the user chooses to connect it.
-5. Explore an opt-in foreground voice service with clear microphone indicators and Android-compliant controls.
+- This is a personal productivity assistant, not an unrestricted AI assistant.
+- Voice recognition is user-initiated; there is no always-listening microphone.
+- Screen-time totals are estimates provided by Android.
+- Study and workout sessions are manually started and stopped.
+- Reminders depend on Android notification settings and device restrictions.
+- Progress is stored locally using SharedPreferences.
+- No cloud account or AI service is currently connected.
+
+## Build
+
+The GitHub Actions workflow is manually triggered from the repository's Actions tab.
+
+Workflow: `Build THE SYSTEM ARIS APK`
+
+The workflow creates a debug APK at:
+
+`app/build/outputs/apk/debug/app-debug.apk`
