@@ -20,6 +20,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -635,15 +636,43 @@ override fun onInit(status: Int) {
 }
 
     private fun speak(message: String) {
-        if (ttsReady) {
-            textToSpeech?.speak(
-                message,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "aris_response"
-            )
+    if (!ttsReady) return
+
+    textToSpeech?.setOnUtteranceProgressListener(
+        object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                handler.post {
+                    if (::coreView.isInitialized) {
+                        coreView.setSpeaking(true)
+                    }
+                }
+            }
+
+            override fun onDone(utteranceId: String?) {
+                handler.post {
+                    if (::coreView.isInitialized) {
+                        coreView.setSpeaking(false)
+                    }
+                }
+            }
+
+            override fun onError(utteranceId: String?) {
+                handler.post {
+                    if (::coreView.isInitialized) {
+                        coreView.setSpeaking(false)
+                    }
+                }
+            }
         }
-    }
+    )
+
+    textToSpeech?.speak(
+        message,
+        TextToSpeech.QUEUE_FLUSH,
+        null,
+        "aris_response"
+    )
+}
 
     private fun requestVoicePermission(forHandsFree: Boolean) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -998,6 +1027,17 @@ override fun onInit(status: Int) {
     private var rotation = 0f
     private var pulse = 0f
     private var audioLevel = 0f
+    private var speaking = false
+
+fun setSpeaking(active: Boolean) {
+    speaking = active
+
+    if (!active) {
+        audioLevel = 0f
+    }
+
+    invalidate()
+}
 
     fun setAudioLevel(level: Float) {
         audioLevel = level.coerceIn(0f, 1f)
@@ -1011,7 +1051,13 @@ override fun onInit(status: Int) {
 
             if (pulse > 6.28f) pulse = 0f
 
-            audioLevel *= 0.90f
+            if (speaking) {
+    audioLevel = (
+        0.22f + (sin(pulse * 3f) + 1f) * 0.18f
+    ).coerceIn(0f, 1f)
+} else {
+    audioLevel *= 0.90f
+}
 
             invalidate()
             handler.postDelayed(this, 35)
