@@ -1,4 +1,3 @@
-
 package com.thesystem.aris
 
 import android.app.AlarmManager
@@ -10,6 +9,8 @@ import java.util.Calendar
 object ReminderManager {
 
     private const val REQUEST_CODE = 4101
+    private const val PREFS_NAME = "THE_SYSTEM_MEMORY"
+    private const val REMINDER_KEY = "reminder_enabled"
 
     fun scheduleDailyReminder(
         context: Context,
@@ -17,6 +18,11 @@ object ReminderManager {
         minute: Int = 0
     ) {
         if (hour !in 0..23 || minute !in 0..59) return
+
+        context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE
+        ).edit().putBoolean(REMINDER_KEY, true).apply()
 
         val alarmManager =
             context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -27,7 +33,8 @@ object ReminderManager {
             context,
             REQUEST_CODE,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_IMMUTABLE
         )
 
         val calendar = Calendar.getInstance().apply {
@@ -49,13 +56,19 @@ object ReminderManager {
     }
 
     fun cancelDailyReminder(context: Context) {
+        context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE
+        ).edit().putBoolean(REMINDER_KEY, false).apply()
+
         val intent = Intent(context, ReminderReceiver::class.java)
 
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             REQUEST_CODE,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_IMMUTABLE
         )
 
         val alarmManager =
