@@ -671,4 +671,226 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
                 override fun onError(utteranceId: String?) {
                     handler.post {
+
+                        listening = false
+                        if (::statusText.isInitialized) {
+                            statusText.text = "VOICE INPUT INTERRUPTED"
+                        }
+                        if (::coreView.isInitialized) {
+                            coreView.setCoreState("IDLE")
+                        }
+                        if (::voiceButton.isInitialized) {
+                            voiceButton.text = "TAP TO TALK"
+                        }
+                    }
+                }
+            }
+        )
+        textToSpeech?.speak(
+            message,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "ARIS_${System.currentTimeMillis()}"
+        )
+    }
+
+    private fun startTalk() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                REQUEST_AUDIO
+            )
+            return
+        }
+
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(
+                this,
+                "Speech recognition is unavailable",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        if (speechRecognizer == null) {
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+
+            speechRecognizer?.setRecognitionListener(
+                object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        listening = true
+                        coreView.setCoreState("LISTENING")
+                        voiceButton.text = "LISTENING..."
+                        statusText.text = "A.R.I.S. LISTENING"
+                    }
+
+                    override fun onBeginningOfSpeech() {}
+
+                    override fun onRmsChanged(rmsdB: Float) {}
+
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+
+                    override fun onEndOfSpeech() {
+                        statusText.text = "PROCESSING VOICE..."
+                        coreView.setCoreState("THINKING")
+                    }
+
+                    override fun onError(error: Int) {
+                        listening = false
+                        coreView.setCoreState("IDLE")
+                        voiceButton.text = "TAP TO TALK"
+                        statusText.text = "SYSTEM ONLINE • A.R.I.S. READY"
+                    }
+
+                    override fun onResults(results: Bundle?) {
+                        listening = false
+                        coreView.setCoreState("THINKING")
+                        voiceButton.text = "TAP TO TALK"
+
+                        val matches = results?.getStringArrayList(
+                            SpeechRecognizer.RESULTS_RECOGNITION
+                        )
+
+                        val command = matches?.firstOrNull()
+
+                        if (command != null) {
+                            handleVoiceCommand(command)
+                        } else {
+                            speak("I could not understand that.")
+                        }
+
+                        handler.postDelayed({
+                            if (::coreView.isInitialized) {
+                                coreView.setCoreState("IDLE")
+                            }
+                        }, 1500)
+                    }
+
+                    override fun onPartialResults(partialResults: Bundle?) {}
+
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                }
+            )
+        }
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        }
+
+        try {
+            speechRecognizer?.startListening(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Unable to start voice input", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun handleVoiceCommand(command: String) {
+        val text = command.lowercase(Locale.getDefault())
+
+        when {
+            "hello" in text || "hi" in text -> {
+                speak("Hello. A.R.I.S. is online.")
+            }
+            "time" in text -> {
+                val time = SimpleDateFormat(
+                    "hh:mm a",
+                    Locale.getDefault()
+                ).format(Date())
+                speak("The time is $time")
+            }
+            "date" in text -> {
+                val date = SimpleDateFormat(
+                    "EEEE, dd MMMM yyyy",
+                    Locale.getDefault()
+                ).format(Date())
+                speak("Today is $date")
+            }
+            "study" in text -> {
+                toggleStudy()
+                speak("Study command received.")
+            }
+            "workout" in text -> {
+                toggleWorkout()
+                speak("Workout command received.")
+            }
+            "status" in text || "progress" in text -> {
+                speak(
+                    "You are level $level with $xp experience points. " +
+                    "$completedQuests quests and $completedHabits habits completed."
+                )
+            }
+            else -> {
+                speak("Command received: $command. More abilities can be added later.")
+            }
+        }
+    }
+
+    private fun toggleHandsFree() {
+        handsFreeEnabled = !handsFreeEnabled
+
+        if (handsFreeEnabled) {
+            handsFreeButton.text = "DISABLE HANDS-FREE MODE"
+            speak("Hands-free mode enabled.")
+            startTalk()
+        } else {
+            handsFreeButton.text = "ENABLE HANDS-FREE MODE"
+            stopListening()
+            speak("Hands-free mode disabled.")
+        }
+    }
+
+    private fun stopListening() {
+        listening = false
+
+        if (::coreView.isInitialized) {
+            coreView.setCoreState("IDLE")
+        }
+
+        try {
+            speechRecognizer?.stopListening()
+            speechRecognizer?.cancel()
+        } catch (_: Exception) {
+        }
+
+        if (::voiceButton.isInitialized) {
+            voiceButton.text = "TAP TO TALK"
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            grantResults
+        )
+
+        if (requestCode == REQUEST_AUDIO &&
+            grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        ) {
+            startTalk()
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(clockRunnable)
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        super.onDestroy()
+    }
+}
+
     
