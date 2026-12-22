@@ -356,30 +356,46 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 }
 
     private fun addActionButton(
-        label: String,
-        action: () -> Unit
-    ): Button {
-        val button = Button(this).apply {
-            text = label
-            textSize = 11f
-            isAllCaps = false
-            setTextColor(WHITE)
-            setBackgroundColor(0xFF123452.toInt())
-            typeface = Typeface.create(
-                "sans-serif-medium", Typeface.BOLD
+    label: String,
+    action: () -> Unit
+): Button {
+    val button = Button(this).apply {
+        text = label
+        textSize = 12f
+        isAllCaps = false
+        letterSpacing = 0.04f
+        setTextColor(WHITE)
+
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(
+                0xFF123D60.toInt(),
+                0xFF145A80.toInt()
             )
-            setPadding(dp(10), dp(5), dp(10), dp(5))
-            setOnClickListener { action() }
+        ).apply {
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), 0x8839DFFF.toInt())
         }
 
-        val params = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(48)
+        elevation = dp(3).toFloat()
+
+        typeface = Typeface.create(
+            "sans-serif-medium",
+            Typeface.BOLD
         )
 
-        (currentPanel ?: root).addView(button, params)
-        return button
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        setOnClickListener { action() }
     }
+
+    val params = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        dp(50)
+    )
+
+    (currentPanel ?: root).addView(button, params)
+    return button
+}
 
     private fun addSpace(height: Int) {
         val space = View(this)
