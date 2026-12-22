@@ -1,38 +1,46 @@
-
 # THE SYSTEM + A.R.I.S.
 
-A native Android personal productivity and progression app.
+A native Android personal productivity and progression assistant.
 
-## Current features
+## Features
 
-- Dark SYSTEM-themed dashboard
-- XP and level progression
-- Daily quest and habit counters
+- Futuristic dark SYSTEM dashboard
+- Animated A.R.I.S. holographic core
+- Live digital clock
+- Player XP and level progression
+- Daily quests and habit tracking
 - Study and workout session timers
-- Android Usage Access screen-time estimates
+- Optional Android screen-time estimates
 - Tap-to-talk voice recognition
-- Spoken responses through Android TextToSpeech
+- Optional hands-free voice mode while the app is open
+- Spoken responses using Android TextToSpeech
 - Daily 6:00 PM reminders
 - Restore enabled reminders after device restart
 - Local progress storage using SharedPreferences
-- Manual GitHub Actions debug APK workflow
+
+## Voice and privacy
+
+- Microphone permission is requested when voice control is activated.
+- Hands-free mode is optional and can be stopped by the user.
+- Voice recognition is not intended to run in the background.
+- No continuous background microphone monitoring.
+- Voice recognition availability depends on the Android device and its speech service.
 
 ## Permissions
 
-- Microphone: used only when the user taps the voice button.
+- Microphone: for activated voice recognition.
 - Usage Access: optional, for approximate app usage statistics.
-- Notifications: needed to display reminders.
-- Boot completed: restores a previously enabled reminder after restart.
+- Notifications: for daily reminders.
+- Boot completed: restores an enabled reminder after device restart.
 
-## Important limitations
+## Limitations
 
-- This is a personal productivity assistant, not an unrestricted AI assistant.
-- Voice recognition is user-initiated; there is no always-listening microphone.
-- Screen-time totals are estimates provided by Android.
-- Study and workout sessions are manually started and stopped.
+- A.R.I.S. currently supports built-in local voice commands, not unrestricted AI chat.
+- Screen-time information is an estimate supplied by Android.
+- Study and workout sessions are manually controlled.
 - Reminders depend on Android notification settings and device restrictions.
-- Progress is stored locally using SharedPreferences.
-- No cloud account or AI service is currently connected.
+- Progress is stored locally on the device.
+- No paid AI service or cloud account is required.
 
 ## Build
 
