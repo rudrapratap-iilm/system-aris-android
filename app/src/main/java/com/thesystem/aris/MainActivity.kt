@@ -675,4 +675,4 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = null
         super.onDestroy()
     }
-}
+
