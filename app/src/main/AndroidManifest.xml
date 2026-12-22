@@ -1,10 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- ARIS voice recognition -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Phone usage monitoring -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
     <application
-        android:theme="@style/AppTheme"
-        android:label="THE SYSTEM + ARIS">
+        android:allowBackup="false"
+        android:label="THE SYSTEM"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:usesCleartextTraffic="false">
 
         <activity
             android:name=".MainActivity"
@@ -16,5 +26,7 @@
             </intent-filter>
 
         </activity>
+
     </application>
+
 </manifest>
