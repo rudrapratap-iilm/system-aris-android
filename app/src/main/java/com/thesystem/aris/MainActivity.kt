@@ -221,19 +221,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun refreshDailyCounters() {
         val today = todayKey()
+        val editor = prefs.edit()
+        var changed = false
 
         if (prefs.getString("habit_day", "") != today) {
             habits = 0
+            editor.putInt("habits", 0)
+            editor.putString("habit_day", today)
+            changed = true
         }
 
         if (prefs.getString("quest_day", "") != today) {
             quests = 0
+            editor.putInt("quests", 0)
+            editor.putString("quest_day", today)
+            changed = true
         }
 
-        prefs.edit()
-            .putString("habit_day", today)
-            .putString("quest_day", today)
-            .apply()
+        if (changed) editor.apply()
 
         updateHabitDetails()
         updateStatus()
@@ -267,6 +272,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun saveProgress() {
+        refreshDailyCounters()
+
         prefs.edit()
             .putInt("xp", xp)
             .putInt("level", level)
@@ -641,103 +648,4 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             command.contains("study") -> {
                 reply(
                     if (studyStart > 0L) {
-                        "Your study session is running."
-                    } else {
-                        "Your recorded study time is ${formatDuration(studyTotal)}."
-                    }
-                )
-            }
-
-            command.contains("workout") ||
-            command.contains("exercise") -> {
-                reply(
-                    if (workoutStart > 0L) {
-                        "Your workout session is running."
-                    } else {
-                        "Your recorded workout time is ${formatDuration(workoutTotal)}."
-                    }
-                )
-            }
-
-            command.contains("habit") -> {
-                refreshDailyCounters()
-                reply("You have completed $habits habits today.")
-            }
-
-            command.contains("status") ||
-            command.contains("level") -> {
-                refreshDailyCounters()
-                reply(
-                    "Your level is $level. You have $xp XP and $quests quests completed today."
-                )
-            }
-
-            command.contains("quest") ||
-            command.contains("mission") -> {
-                refreshDailyCounters()
-                reply("You have completed $quests quests today.")
-            }
-
-            command.contains("hello") ||
-            command.contains("hey") -> {
-                reply("Hello. ARIS is online. How can I help?")
-            }
-
-            else -> {
-                reply(
-                    "I heard: $raw. Ask me about your status, study, workout, screen time or reminders."
-                )
-            }
-        }
-    }
-
-    private fun reply(message: String) {
-        if (::log.isInitialized) {
-            log.text = "ARIS: $message"
-        }
-
-        tts?.speak(
-            message,
-            TextToSpeech.QUEUE_FLUSH,
-            null,
-            "aris_reply"
-        )
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refreshDailyCounters()
-        handler.removeCallbacks(sessionUpdater)
-        handler.post(sessionUpdater)
-
-        if (::usageDetails.isInitialized) {
-            refreshUsage()
-            updateReminderDetails()
-        }
-    }
-
-    override fun onPause() {
-        handler.removeCallbacks(sessionUpdater)
-        super.onPause()
-    }
-
-    override fun onInit(statusCode: Int) {
-        if (statusCode == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale.getDefault())
-            if (result == TextToSpeech.LANG_MISSING_DATA ||
-                result == TextToSpeech.LANG_NOT_SUPPORTED
-            ) {
-                log.text = "Default voice language is unavailable."
-            }
-        }
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacks(sessionUpdater)
-        recognizer?.destroy()
-        recognizer = null
-        tts?.shutdown()
-        tts = null
-        super.onDestroy()
-    }
-}
+                        "Your study session is runni
