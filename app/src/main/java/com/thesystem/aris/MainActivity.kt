@@ -92,20 +92,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var studyStartedAt = 0L
     private var workoutStartedAt = 0L
 
-    private val clockRunnable = object : Runnable {
-        override fun run() {
-            if (::clockText.isInitialized) {
-                clockText.text = SimpleDateFormat(
-                    "hh:mm:ss a", Locale.getDefault()
-                ).format(Date())
+   private val clockRunnable = object : Runnable {
+    override fun run() {
+        if (::clockText.isInitialized) {
+            clockText.text = SimpleDateFormat(
+                "hh:mm:ss a", Locale.getDefault()
+            ).format(Date())
 
-                dateText.text = SimpleDateFormat(
-                    "EEEE, dd MMMM yyyy", Locale.getDefault()
-                ).format(Date())
+            dateText.text = SimpleDateFormat(
+                "EEEE, dd MMMM yyyy", Locale.getDefault()
+            ).format(Date())
+
+            if (studyRunning || workoutRunning) {
+                updateDashboard()
             }
-            handler.postDelayed(this, 1000)
         }
+
+        handler.postDelayed(this, 1000)
     }
+}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
