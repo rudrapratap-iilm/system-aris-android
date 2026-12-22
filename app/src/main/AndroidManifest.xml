@@ -2,16 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Voice assistant -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- App usage tracking -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Notifications -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="false"
@@ -19,7 +18,6 @@
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
 
-        <!-- Main application screen -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -31,12 +29,20 @@
 
         </activity>
 
-        <!-- A.R.I.S. reminder receiver -->
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".ReminderBootReceiver"
+            android:enabled="true"
+            android:exported="false">
+
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+
+        </receiver>
+
     </application>
-
 </manifest>
-
