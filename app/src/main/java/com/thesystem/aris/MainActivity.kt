@@ -724,20 +724,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun updateVoiceButtons() {
-        if (!::handsFreeButton.isInitialized) return
+    if (!::handsFreeButton.isInitialized) return
 
-        handsFreeButton.text = if (handsFreeEnabled) {
-            "DISABLE HANDS-FREE MODE"
-        } else {
-            "ENABLE HANDS-FREE MODE"
-        }
-
-        voiceButton.text = if (listening) {
-            "STOP LISTENING"
-        } else {
-            "TAP TO TALK"
-        }
+    handsFreeButton.text = if (handsFreeEnabled) {
+        "DISABLE HANDS-FREE MODE"
+    } else {
+        "ENABLE HANDS-FREE MODE"
     }
+
+    voiceButton.text = when {
+        listening -> "● LISTENING — TAP TO STOP"
+        handsFreeEnabled -> "A.R.I.S. READY — HANDS-FREE"
+        else -> "TAP TO TALK"
+    }
+
+    voiceButton.setTextColor(
+        if (listening) CYAN else WHITE
+    )
+
+    handsFreeButton.setTextColor(
+        if (handsFreeEnabled) CYAN else WHITE
+    )
+}
 
     private fun startListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
