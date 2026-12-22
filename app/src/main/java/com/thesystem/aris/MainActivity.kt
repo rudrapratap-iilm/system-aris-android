@@ -650,6 +650,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 ).show()
             }
         }
+        }
+}
 
     private fun startTalk() {
         if (listening) {
