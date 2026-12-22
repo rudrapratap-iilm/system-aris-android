@@ -1,4 +1,3 @@
-
 package com.thesystem.aris
 
 import android.Manifest
@@ -675,4 +674,4 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = null
         super.onDestroy()
     }
-
+}
