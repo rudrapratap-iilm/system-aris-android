@@ -325,27 +325,35 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addSpace(8)
     }
 
-    private fun addPanel(content: LinearLayout.() -> Unit) {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(15), dp(15), dp(15), dp(15))
-            setBackgroundColor(PANEL)
+   private fun addPanel(content: LinearLayout.() -> Unit) {
+    val panel = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(PANEL)
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), 0x5539DFFF)
         }
 
-        currentPanel = panel
-        panel.content()
-        currentPanel = null
-
-        root.addView(
-            panel,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(2)
-            }
-        )
+        elevation = dp(4).toFloat()
+        clipToOutline = true
     }
+
+    currentPanel = panel
+    panel.content()
+    currentPanel = null
+
+    root.addView(
+        panel,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = dp(4)
+        }
+    )
+}
 
     private fun addActionButton(
         label: String,
