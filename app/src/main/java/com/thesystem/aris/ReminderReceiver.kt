@@ -1,4 +1,3 @@
-
 package com.thesystem.aris
 
 import android.Manifest
@@ -15,9 +14,21 @@ class ReminderReceiver : BroadcastReceiver() {
 
     companion object {
         private const val CHANNEL_ID = "aris_daily_reminders"
+        private const val NOTIFICATION_ID = 4103
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
+
+        val preferences = context.getSharedPreferences(
+            "THE_SYSTEM_MEMORY",
+            Context.MODE_PRIVATE
+        )
+
+        // Stop if the user has disabled daily reminders.
+        if (!preferences.getBoolean("reminder_enabled", false)) {
+            return
+        }
+
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE)
                 as NotificationManager
@@ -29,33 +40,37 @@ class ReminderReceiver : BroadcastReceiver() {
             PackageManager.PERMISSION_GRANTED
 
         if (canNotify) {
-            val openAppIntent = Intent(context, MainActivity::class.java)
+            val openAppIntent = Intent(
+                context,
+                MainActivity::class.java
+            )
 
             val contentIntent = PendingIntent.getActivity(
                 context,
                 4102,
                 openAppIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    PendingIntent.FLAG_IMMUTABLE
             )
 
-            val notification = if (Build.VERSION.SDK_INT >= 26) {
+            val notification =
                 android.app.Notification.Builder(context, CHANNEL_ID)
-            } else {
-                @Suppress("DEPRECATION")
-                android.app.Notification.Builder(context)
-            }
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("A.R.I.S. — Daily Check-in")
-                .setContentText(
-                    "Your next step is ready. Review your progress and choose one manageable task."
-                )
-                .setContentIntent(contentIntent)
-                .setAutoCancel(true)
-                .build()
+                    .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("A.R.I.S. — Daily Check-in")
+                    .setContentText(
+                        "Your next step is ready. Review your progress and choose one manageable task."
+                    )
+                    .setContentIntent(contentIntent)
+                    .setAutoCancel(true)
+                    .build()
 
-            notificationManager.notify(4103, notification)
+            notificationManager.notify(
+                NOTIFICATION_ID,
+                notification
+            )
         }
 
+        // Schedule the next reminder only while reminders remain enabled.
         ReminderManager.scheduleDailyReminder(context)
     }
 
