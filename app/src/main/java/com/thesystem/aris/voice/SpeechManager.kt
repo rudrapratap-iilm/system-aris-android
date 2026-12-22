@@ -9,25 +9,28 @@ import android.speech.SpeechRecognizer
 import com.thesystem.aris.core.StateManager
 import java.util.Locale
 
-/**
- * Manages speech recognition for A.R.I.S.
- */
 object SpeechManager {
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var listening = false
+    private var resultCallback: (String) -> Unit = {}
+    private var errorCallback: (String) -> Unit = {}
 
     fun initialize(
         context: Context,
         onResult: (String) -> Unit,
         onError: (String) -> Unit = {}
     ): Boolean {
+
+        shutdown()
+
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onError("Speech recognition is unavailable.")
             return false
         }
 
-        stop()
+        resultCallback = onResult
+        errorCallback = onError
 
         speechRecognizer =
             SpeechRecognizer.createSpeechRecognizer(context)
@@ -43,9 +46,7 @@ object SpeechManager {
                 }
 
                 override fun onBeginningOfSpeech() = Unit
-
                 override fun onRmsChanged(rmsdB: Float) = Unit
-
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
 
                 override fun onEndOfSpeech() {
@@ -60,7 +61,7 @@ object SpeechManager {
                     StateManager.setState(
                         StateManager.SystemState.IDLE
                     )
-                    onError("Speech recognition error: $error")
+                    errorCallback("Speech recognition error: $error")
                 }
 
                 override fun onResults(results: Bundle?) {
@@ -77,9 +78,9 @@ object SpeechManager {
                     )
 
                     if (spokenText.isNotBlank()) {
-                        onResult(spokenText)
+                        resultCallback(spokenText)
                     } else {
-                        onError("I didn't catch that. Please try again.")
+                        errorCallback("I didn't catch that. Please try again.")
                     }
                 }
 
@@ -102,7 +103,9 @@ object SpeechManager {
 
         if (listening) return true
 
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        val intent = Intent(
+            RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+        ).apply {
             putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
@@ -117,20 +120,31 @@ object SpeechManager {
             )
         }
 
-        listening = true
-        recognizer.startListening(intent)
-        return true
+        return try {
+            recognizer.startListening(intent)
+            true
+        } catch (exception: Exception) {
+            errorCallback("Unable to start speech recognition.")
+            false
+        }
     }
 
-    fun stop() {
+    fun stopListening() {
+        listening = false
+        speechRecognizer?.cancel()
+        StateManager.setState(StateManager.SystemState.IDLE)
+    }
+
+    fun shutdown() {
         listening = false
         speechRecognizer?.cancel()
         speechRecognizer?.destroy()
         speechRecognizer = null
 
-        StateManager.setState(
-            StateManager.SystemState.IDLE
-        )
+        resultCallback = {}
+        errorCallback = {}
+
+        StateManager.setState(StateManager.SystemState.IDLE)
     }
 
     fun isListening(): Boolean {
