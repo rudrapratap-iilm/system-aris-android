@@ -620,6 +620,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     ).show()
 }
 
+override fun onInit(status: Int) {
+    if (status == TextToSpeech.SUCCESS) {
+        val result = textToSpeech?.setLanguage(Locale.getDefault())
+
+        ttsReady = result != null && result >= TextToSpeech.LANG_AVAILABLE
+
+        if (ttsReady) {
+            speak("A.R.I.S. online. System ready.")
+        }
+    } else {
+        ttsReady = false
+    }
+}
+
     private fun speak(message: String) {
         if (ttsReady) {
             textToSpeech?.speak(
