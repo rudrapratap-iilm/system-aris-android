@@ -776,8 +776,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
 
                 override fun onRmsChanged(rmsdB: Float) {
-                    coreView.invalidate()
-                }
+    val level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+    coreView.setAudioLevel(level)
+}
 
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {
@@ -979,103 +980,115 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     inner class ArisCoreView(context: Context) : View(context) {
 
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private var rotation = 0f
-        private var pulse = 0f
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var rotation = 0f
+    private var pulse = 0f
+    private var audioLevel = 0f
 
-        private val animation = object : Runnable {
-            override fun run() {
-                rotation += 1.5f
-                pulse += 0.08f
+    fun setAudioLevel(level: Float) {
+        audioLevel = level.coerceIn(0f, 1f)
+        invalidate()
+    }
 
-                if (pulse > 6.28f) pulse = 0f
+    private val animation = object : Runnable {
+        override fun run() {
+            rotation += 1.5f
+            pulse += 0.08f
 
-                invalidate()
-                handler.postDelayed(this, 35)
-            }
-        }
+            if (pulse > 6.28f) pulse = 0f
 
-        init {
-            handler.post(animation)
-        }
+            audioLevel *= 0.90f
 
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-
-            val cx = width / 2f
-            val cy = height / 2f
-            val radius = min(width, height) * 0.32f
-            val glow = (sin(pulse.toDouble()).toFloat() + 1f) / 2f
-
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2f * resources.displayMetrics.density
-            paint.color = CYAN
-            paint.alpha = (150 + glow * 105).toInt()
-
-            canvas.drawCircle(cx, cy, radius, paint)
-
-            paint.color = BLUE
-            paint.strokeWidth = 1.5f * resources.displayMetrics.density
-
-            val outer = RectF(
-                cx - radius * 1.35f,
-                cy - radius * 1.35f,
-                cx + radius * 1.35f,
-                cy + radius * 1.35f
-            )
-
-            canvas.save()
-            canvas.rotate(rotation, cx, cy)
-            canvas.drawArc(outer, 20f, 110f, false, paint)
-            canvas.drawArc(outer, 200f, 110f, false, paint)
-            canvas.restore()
-
-            paint.color = PURPLE
-            paint.strokeWidth = 1f * resources.displayMetrics.density
-
-            val inner = RectF(
-                cx - radius * 0.75f,
-                cy - radius * 0.75f,
-                cx + radius * 0.75f,
-                cy + radius * 0.75f
-            )
-
-            canvas.save()
-            canvas.rotate(-rotation * 1.4f, cx, cy)
-            canvas.drawArc(inner, 0f, 180f, false, paint)
-            canvas.drawArc(inner, 180f, 180f, false, paint)
-            canvas.restore()
-
-            paint.style = Paint.Style.FILL
-            paint.color = CYAN
-            paint.alpha = (180 + glow * 75).toInt()
-
-            canvas.drawCircle(
-                cx,
-                cy,
-                radius * (0.22f + glow * 0.04f),
-                paint
-            )
-
-            paint.color = WHITE
-            paint.textAlign = Paint.Align.CENTER
-            paint.textSize = 12f * resources.displayMetrics.density
-            paint.typeface = Typeface.create(
-                "sans-serif-medium",
-                Typeface.BOLD
-            )
-
-            canvas.drawText(
-                "A.R.I.S.",
-                cx,
-                cy + radius * 1.75f,
-                paint
-            )
-        }
-
-        override fun onDetachedFromWindow() {
-            handler.removeCallbacks(animation)
-            super.onDetachedFromWindow()
+            invalidate()
+            handler.postDelayed(this, 35)
         }
     }
+
+    init {
+        handler.post(animation)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = min(width, height) * 0.32f
+        val glow = (sin(pulse.toDouble()).toFloat() + 1f) / 2f
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f * resources.displayMetrics.density
+        paint.color = CYAN
+        paint.alpha = (150 + glow * 105).toInt()
+
+        canvas.drawCircle(
+            cx, cy,
+            radius * (1f + audioLevel * 0.16f),
+            paint
+        )
+
+        paint.color = BLUE
+        paint.strokeWidth = 1.5f * resources.displayMetrics.density
+
+        val outer = RectF(
+            cx - radius * 1.35f,
+            cy - radius * 1.35f,
+            cx + radius * 1.35f,
+            cy + radius * 1.35f
+        )
+
+        canvas.save()
+        canvas.rotate(rotation, cx, cy)
+        canvas.drawArc(outer, 20f, 110f, false, paint)
+        canvas.drawArc(outer, 200f, 110f, false, paint)
+        canvas.restore()
+
+        paint.color = PURPLE
+        paint.strokeWidth = 1f * resources.displayMetrics.density
+
+        val inner = RectF(
+            cx - radius * 0.75f,
+            cy - radius * 0.75f,
+            cx + radius * 0.75f,
+            cy + radius * 0.75f
+        )
+
+        canvas.save()
+        canvas.rotate(-rotation * 1.4f, cx, cy)
+        canvas.drawArc(inner, 0f, 180f, false, paint)
+        canvas.drawArc(inner, 180f, 180f, false, paint)
+        canvas.restore()
+
+        paint.style = Paint.Style.FILL
+        paint.color = CYAN
+        paint.alpha = (180 + glow * 75).toInt()
+
+        canvas.drawCircle(
+            cx,
+            cy,
+            radius * (0.22f + glow * 0.04f + audioLevel * 0.10f),
+            paint
+        )
+
+        paint.color = WHITE
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = 12f * resources.displayMetrics.density
+        paint.typeface = Typeface.create(
+            "sans-serif-medium",
+            Typeface.BOLD
+        )
+
+        canvas.drawText(
+            "A.R.I.S.",
+            cx,
+            cy + radius * 1.75f,
+            paint
+        )
+    }
+
+    override fun onDetachedFromWindow() {
+        handler.removeCallbacks(animation)
+        super.onDetachedFromWindow()
+    }
+}
 }
